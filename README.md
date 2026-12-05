@@ -81,6 +81,7 @@ skip if it isn't there.
 
 - [docs/format.md](docs/format.md): the update file format
 - [docs/notes.md](docs/notes.md): processor identification, the 1.1.0 → 1.2.0 diff, open questions
+- [docs/wave-stops.md](docs/wave-stops.md): measured WAVE stops and the latch design
 - `analysis/`: analysis scripts. `c28x_disasm.py` needs TI's free C2000
   code generation tools (`TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z`);
   `c28x_cinit.py` rebuilds the C28x initial RAM image; `arm_periph.py`

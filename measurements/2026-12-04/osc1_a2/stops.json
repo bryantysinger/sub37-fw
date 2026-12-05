@@ -1,0 +1,44 @@
+{
+  "started": "2026-12-04T22:01:32",
+  "osc": 1,
+  "note": 45,
+  "expected_f0": 110.0,
+  "measured_f0_range": [
+    109.695,
+    109.815
+  ],
+  "midi": "Moog Sub 37",
+  "audio": "SSL 12",
+  "input": 1,
+  "sr": 48000,
+  "steps": 128,
+  "coarse_mode": "cc7",
+  "fine_mode": "none",
+  "stops": [
+    {
+      "name": "triangle",
+      "value": 384,
+      "score": 0.702,
+      "width": 128
+    },
+    {
+      "name": "saw",
+      "value": 6272,
+      "score": 0.834,
+      "width": 768
+    },
+    {
+      "name": "square",
+      "value": 11392,
+      "score": -26.7,
+      "width": 0
+    },
+    {
+      "name": "narrow_pulse",
+      "value": 16256,
+      "score": 0.41,
+      "width": 0
+    }
+  ],
+  "note_on_stops": "width = span of values within 1 dB of the best score (smaller is sharper)"
+}
