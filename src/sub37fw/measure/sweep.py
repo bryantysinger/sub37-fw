@@ -1,9 +1,15 @@
 """Sweep a Sub 37 oscillator's WAVE control and find the waveshape stops.
 
 The script plays one held note, steps OSC 1 (or OSC 2) WAVE through its
-14-bit range with CC 9/41 (14/46), records the synth through one input of the
-audio interface at each step, and analyses the harmonics. A coarse pass covers
-the whole range; a fine pass then refines the saw and square stops.
+range with CC 9 (14), records the synth through one input of the audio
+interface at each step, and analyses the harmonics.
+
+WAVE is sent as plain 7-bit CC, like a hardware controller, so the steps are
+multiples of 128 on the 0-16383 parameter scale. Sending the 14-bit LSB
+(CC 41/46) after the MSB does not work on the Sub 37: the firmware combines
+the LSB with the parameter's previous high bits, which undoes the MSB.
+`--fine nrpn` adds an experimental fine pass around saw and square using
+NRPN 480/484, whose 14-bit handling has not been verified.
 
 Before running:
   1. Connect the Sub 37 by USB and its audio output to interface input 1.
@@ -15,6 +21,7 @@ Before running:
 usage:
   python -m sub37fw.measure.sweep --list
   python -m sub37fw.measure.sweep --out runs/osc1
+  python -m sub37fw.measure.sweep --fine nrpn --out runs/osc1_fine
   python -m sub37fw.measure.sweep --osc 2 --out runs/osc2
   python -m sub37fw.measure.sweep --simulate --out runs/sim
 
@@ -55,7 +62,9 @@ SETUP_COMMON = [
     (115, 0), (117, 0), (118, 0), # sub, noise, feedback/ext off
 ]
 MIX_LEVEL = 50
-WAVE_CC = {1: (9, 41), 2: (14, 46)}
+WAVE_CC = {1: 9, 2: 14}
+WAVE_NRPN = {1: 480, 2: 484}
+CC_TOP = 127 << 7  # the highest WAVE value plain CC can reach
 LEVEL_CC = {1: (114, 116), 2: (116, 114)}  # (this oscillator, the other one)
 
 
@@ -113,10 +122,15 @@ def cc(io, ch, num, val):
     io.send(mido.Message("control_change", channel=ch, control=num, value=val))
 
 
-def set_wave(io, ch, osc, v):
-    msb, lsb = WAVE_CC[osc]
-    cc(io, ch, msb, v >> 7)
-    cc(io, ch, lsb, v & 0x7F)
+def set_wave(io, ch, osc, v, mode="cc"):
+    if mode == "cc":
+        cc(io, ch, WAVE_CC[osc], v >> 7)
+    else:
+        n = WAVE_NRPN[osc]
+        cc(io, ch, 99, n >> 7)
+        cc(io, ch, 98, n & 0x7F)
+        cc(io, ch, 6, v >> 7)
+        cc(io, ch, 38, v & 0x7F)
 
 
 def setup(io, ch, osc):
@@ -139,8 +153,8 @@ def list_devices():
             print(f"   {i}: {d['name']} ({d['max_input_channels']} in)")
 
 
-def measure(io, args, ch, f0, v):
-    set_wave(io, ch, args.osc, v)
+def measure(io, args, ch, f0, v, mode="cc"):
+    set_wave(io, ch, args.osc, v, mode)
     time.sleep(args.settle)
     x = io.record(int(args.dur * args.sr))
     return x, analysis.analyse(v, x, args.sr, f0)
@@ -189,14 +203,16 @@ def plots(out: Path, points, stops, audio, sr, f0):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true", help="list MIDI outputs and audio inputs, then exit")
-    ap.add_argument("--midi", default="Subsequent", help="MIDI output name (substring)")
+    ap.add_argument("--midi", default="Sub 37", help="MIDI output name (substring)")
     ap.add_argument("--audio", default="SSL 12", help="audio input device name (substring)")
     ap.add_argument("--input", type=int, default=1, help="input channel on the interface (1-based)")
     ap.add_argument("--midi-channel", type=int, default=1)
     ap.add_argument("--osc", type=int, choices=(1, 2), default=1)
     ap.add_argument("--note", type=int, default=57, help="MIDI note to hold (57 = A3, 220 Hz)")
     ap.add_argument("--sr", type=int, default=48000)
-    ap.add_argument("--coarse-step", type=int, default=256)
+    ap.add_argument("--coarse-step", type=int, default=128, help="multiple of 128")
+    ap.add_argument("--fine", choices=("none", "nrpn"), default="none",
+                    help="extra 14-bit pass around saw and square via NRPN (unverified)")
     ap.add_argument("--fine-step", type=int, default=16)
     ap.add_argument("--fine-span", type=int, default=768, help="fine pass covers +/- this around saw and square")
     ap.add_argument("--settle", type=float, default=0.25, help="seconds to wait after each change")
@@ -231,22 +247,35 @@ def main(argv=None):
         if abs(p.f0 / f0 - 1) > 0.05:
             print("warning: measured pitch is far from the expected note; check octave and tuning")
 
-        values = list(range(0, FULL, args.coarse_step)) + [FULL]
+        step = max(128, args.coarse_step // 128 * 128)
+        values = sorted(set(range(0, CC_TOP + 1, step)) | {CC_TOP})
         for i, v in enumerate(values):
             audio[v], points[v] = measure(io, args, ch, f0, v)
             print(f"\rcoarse {i + 1}/{len(values)}", end="", flush=True)
         print()
-        coarse = analysis.find_stops(points.values())
-        fine = set()
-        for s in coarse:
-            if s.name in ("saw", "square"):
-                lo, hi = max(0, s.value - args.fine_span), min(FULL, s.value + args.fine_span)
-                fine.update(range(lo, hi + 1, args.fine_step))
-        fine = sorted(fine - set(points))
-        for i, v in enumerate(fine):
-            audio[v], points[v] = measure(io, args, ch, f0, v)
-            print(f"\rfine {i + 1}/{len(fine)}", end="", flush=True)
-        print()
+        spread = max(p.scores["tri"] for p in points.values()) - min(p.scores["tri"] for p in points.values())
+        if spread < 1.0:
+            sys.exit("WAVE had no audible effect during the sweep (spectrum unchanged). "
+                     "Check that the synth responds to CC %d and that no knob was moved."
+                     % WAVE_CC[args.osc])
+        if args.fine == "nrpn":
+            coarse = analysis.find_stops(points.values())
+            ref = next(s for s in coarse if s.name == "saw").value
+            _, check = measure(io, args, ch, f0, ref, "nrpn")
+            diff = analysis.distance(check.a, points[ref].a)
+            if diff > 1.0:
+                print(f"NRPN check failed ({diff:.1f} dB from the CC recording at {ref}); skipping fine pass")
+            else:
+                fine = set()
+                for s in coarse:
+                    if s.name in ("saw", "square"):
+                        lo, hi = max(0, s.value - args.fine_span), min(FULL, s.value + args.fine_span)
+                        fine.update(range(lo, hi + 1, args.fine_step))
+                fine = sorted(fine - set(points))
+                for i, v in enumerate(fine):
+                    audio[v], points[v] = measure(io, args, ch, f0, v, "nrpn")
+                    print(f"\rfine {i + 1}/{len(fine)}", end="", flush=True)
+                print()
     finally:
         io.send(mido.Message("note_off", channel=ch, note=args.note))
         cc(io, ch, 123, 0)
@@ -264,7 +293,7 @@ def main(argv=None):
         "started": started, "osc": args.osc, "note": args.note, "expected_f0": round(f0, 3),
         "measured_f0_range": [round(min(f0s), 3), round(max(f0s), 3)],
         "midi": io.midi_desc, "audio": io.audio_desc, "input": args.input, "sr": args.sr,
-        "steps": len(points),
+        "steps": len(points), "coarse_mode": "cc7", "fine_mode": args.fine,
         "stops": [s.__dict__ for s in stops],
         "note_on_stops": "width = span of values within 1 dB of the best score (smaller is sharper)",
     }

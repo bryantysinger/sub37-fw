@@ -51,26 +51,48 @@ def ac_couple(x, sr, fc=5.0):
 
 
 class SimSynth:
-    """Implements the two calls the sweep needs: send(msg) and record(n)."""
+    """Implements the two calls the sweep needs: send(msg) and record(n).
+
+    Mimics the Sub 37's WAVE handling as observed: CC 9/14 sets value×128;
+    CC 41/46 combines its 7 bits with the stored (panel) value's high bits,
+    so an LSB after an MSB undoes it; NRPN 480/484 with data entry sets the
+    full 14-bit value.
+    """
 
     def __init__(self, sr=48000, detune=1.006, seed=0):
         self.sr = sr
         self.detune = detune
         self.rng = np.random.default_rng(seed)
-        self.cc = {}
+        self.wave = {1: 0, 2: 0}
+        self.stored = {1: 0, 2: 0}
+        self.nrpn = [0, 0]
         self.note = None
 
     def send(self, msg):
         if msg.type == "control_change":
-            self.cc[msg.control] = msg.value
+            c, v = msg.control, msg.value
+            osc = {9: 1, 14: 2, 41: 1, 46: 2}.get(c)
+            if c in (9, 14):
+                self.wave[osc] = v << 7
+            elif c in (41, 46):
+                self.wave[osc] = (self.stored[osc] & ~0x7F) | v
+            elif c == 99:
+                self.nrpn[0] = v
+            elif c == 98:
+                self.nrpn[1] = v
+            elif c in (6, 38):
+                n = (self.nrpn[0] << 7) | self.nrpn[1]
+                osc = {480: 1, 484: 2}.get(n)
+                if osc:
+                    cur = self.wave[osc]
+                    self.wave[osc] = (v << 7) if c == 6 else (cur & ~0x7F) | v
         elif msg.type == "note_on" and msg.velocity:
             self.note = msg.note
         elif msg.type in ("note_off", "note_on"):
             self.note = None
 
     def wave_value(self, osc=1):
-        msb, lsb = (9, 41) if osc == 1 else (14, 46)
-        return (self.cc.get(msb, 0) << 7) | self.cc.get(lsb, 0)
+        return self.wave[osc]
 
     def record(self, n, osc=1):
         t = np.arange(n) / self.sr

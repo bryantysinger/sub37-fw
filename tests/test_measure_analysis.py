@@ -43,3 +43,27 @@ def test_stops_found(points):
 def test_duty_fit_tracks_pulse(points):
     top = max(points, key=lambda p: p.value)
     assert abs(top.duty - 0.05) < 0.02
+
+
+def test_sweep_stops_when_wave_has_no_effect(tmp_path, monkeypatch):
+    from sub37fw.measure import sweep
+    orig = sim.SimSynth.send
+
+    def deaf(self, msg):  # a synth that ignores the WAVE CC, like the first real run
+        if msg.type == "control_change" and msg.control in (9, 14):
+            return
+        orig(self, msg)
+
+    monkeypatch.setattr(sim.SimSynth, "send", deaf)
+    with pytest.raises(SystemExit) as e:
+        sweep.main(["--simulate", "--settle", "0", "--coarse-step", "2048", "--out", str(tmp_path)])
+    assert "no audible effect" in str(e.value)
+
+
+def test_sweep_cc_mode_finds_stops(tmp_path):
+    import json
+    from sub37fw.measure import sweep
+    sweep.main(["--simulate", "--settle", "0", "--coarse-step", "512", "--out", str(tmp_path)])
+    stops = {s["name"]: s["value"] for s in json.loads((tmp_path / "stops.json").read_text())["stops"]}
+    assert abs(stops["saw"] - sim.SAW * sim.FULL) <= 512
+    assert abs(stops["square"] - sim.SQUARE * sim.FULL) <= 512
