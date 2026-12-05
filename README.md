@@ -151,3 +151,7 @@ skip if it isn't there.
   code generation tools (`TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z`);
   `c28x_cinit.py` rebuilds the C28x initial RAM image; `arm_periph.py`
   needs Capstone.
+
+## Flashing a patched build
+
+Use Moog's manual update procedure (SysEx Librarian, USB, 50% transmit speed). When a patch changes only the main processor (all current patches), steps 1 and 2 are enough: after step 2 the synth restarts with the patched firmware and the existing panel firmware. Tested on 2026-12-05. If the display stays blank or ARP RATE keeps blinking, send steps 3 and 4 as well to complete Moog's full procedure. Flashing Moog's stock files restores the original firmware.
