@@ -78,6 +78,15 @@ own mappings (docs/notes.md), checked on the synth on 2026-12-05:
   1:1), with up to 14 cents of curvature over C2-C6, and the amounts pivot near
   MIDI 60 rather than the manual's MIDI 48. The latch uses the nominal values.
 
+- **Sharktooth (WAVE):** the Sub 37's triangle-to-saw morph is a skewed
+  triangle whose rising part grows linearly from 50% of the cycle (384) to
+  about 96% (saw). A Model D vs Voyager oscilloscope comparison on the Moog
+  forum puts the Model D's tri-saw at 25 on the Voyager's 0 (tri) to 88 (saw)
+  scale, 28% of the way; mapped onto our measured stops that is 2048 for
+  OSC 1 (rise about 63% of the cycle) and 2016 for OSC 2. A Phatty document
+  places it nearer the triangle (about 14% of the way); the Voyager figure was
+  chosen because it came from a side-by-side comparison with a real Model D.
+
 Common to all six:
 
 - **KNOB SHIFT selects the mode.** Off (the default): stock, continuous.
@@ -88,15 +97,15 @@ Common to all six:
   never pass through it and stay continuous. Note calibration's knob path is
   a separate branch and is left stock.
 - **Equal zones** of knob travel, one per stop, so the knob feels like a
-  switch: 6 for WAVE, 15 for FREQUENCY and PITCH AMT, 4 for KB TRACK.
+  switch: 7 for WAVE, 15 for FREQUENCY, 19 for PITCH AMT, 4 for KB TRACK.
 - **Hysteresis without extra RAM.** If the stored value is one of this
   knob's stops, the knob must move past that zone's edges (256 for WAVE, 160
-  for the 15-stop knobs, 384 for KB TRACK) to change it; otherwise it snaps
+  for FREQUENCY and PITCH AMT, 384 for KB TRACK) to change it; otherwise it snaps
   straight to its zone. The stored value is read through the parameter
   table, so no extra state is kept.
 - **One event per step.** The setter is called only when the stop changes,
   so MIDI out and the display see one message per step.
-- `knob_latch`: 220 of the 284 free words at 0x3EFADE, one packed stop table,
+- `knob_latch`: 226 of the 284 free words at 0x3EFADE, one packed stop table,
   hooks at 0x3DB9F4 (MOD 1 PITCH), 0x3DBA5D (MOD 2 PITCH), 0x3DBA7F (OSC 2
   FREQ), 0x3DBAA7 / 0x3DBACF (WAVE) and 0x3DBB8E (KB TRACK; its alternate
   branch for another mode is left stock). Turning shift off and moving a knob

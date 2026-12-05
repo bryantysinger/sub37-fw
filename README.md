@@ -61,16 +61,18 @@ sub37fw build firmware/Subsequent_37_Firmware_v1.2.0.zip --version 1.2.0 \
 
 - `knob_latch` (1.2.0): with KNOB SHIFT blinking, six knobs snap to musical
   stops. With shift off, and for MIDI and presets always, they are stock.
-  - OSC 1 / OSC 2 WAVE: triangle, saw, square, 1/4, 1/8, narrowest pulse
+  - OSC 1 / OSC 2 WAVE: triangle, sharktooth, saw, square, 1/4, 1/8,
+    narrowest pulse
   - OSC 2 FREQUENCY: semitones from −7 to +7
-  - MOD 1 / MOD 2 PITCH AMT: 0, ±1, 2, 3, 4, 5, 7, 12 semitones. With a
+  - MOD 1 / MOD 2 PITCH AMT: 0, ±1, 2, 3, 4, 5, 7, 12, 19, 24 semitones. With a
     square LFO this gives in-tune trills from the note up (or down, for
     negative depths) by that interval. MOD 1's depth is scaled by the mod
     wheel by default, so its stops are exact intervals only at full wheel.
   - FILTER KB TRACK: off, 1:2, 1:1, 2:1
   The envelope knobs keep their usual shifted meanings while shift is on.
   See [docs/wave-stops.md](docs/wave-stops.md).
-- `wave_latch` (1.2.0): the WAVE knobs only; a subset of `knob_latch`.
+- `wave_latch` (1.2.0): the first version, WAVE knobs only, six shapes
+  without the sharktooth. Kept for reference; `knob_latch` supersedes it.
 
 To rebuild a spec after editing the C: `TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z
 python patches/knob_latch/build.py`.

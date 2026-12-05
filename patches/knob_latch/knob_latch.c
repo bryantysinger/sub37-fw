@@ -6,9 +6,10 @@
  * (stock behavior). With KNOB SHIFT on (blinking), the knob's travel is
  * split into equal zones, each snapping to one stop:
  *
- *   OSC 1 / OSC 2 WAVE   triangle, saw, square, 1/4, 1/8, narrowest pulse
+ *   OSC 1 / OSC 2 WAVE   triangle, sharktooth, saw, square, 1/4, 1/8,
+ *                        narrowest pulse
  *   OSC 2 FREQUENCY      semitones -7..+7
- *   MOD 1 / MOD 2 PITCH  0, ±1, 2, 3, 4, 5, 7, 12 semitones
+ *   MOD 1 / MOD 2 PITCH  0, ±1, 2, 3, 4, 5, 7, 12, 19, 24 semitones
  *   FILTER KB TRACK      off, 1:2, 1:1, 2:1
  *
  * MIDI, preset recall and modulation never pass through here, so they stay
@@ -36,16 +37,16 @@ extern void fn_3daf8f(unsigned int index, unsigned int value, void *obj);
  * A zero count ends the table.
  */
 static const unsigned int latches[] = {
-    1, 80, 6, 256,                                   /* OSC 1 WAVE (measured) */
-        384, 6240, 11368, 14080, 15450, 16383,
-    1, 84, 6, 256,                                   /* OSC 2 WAVE (measured) */
-        384, 6112, 11248, 13952, 15320, 16383,
+    1, 80, 7, 256,                                   /* OSC 1 WAVE (measured) */
+        384, 2048, 6240, 11368, 14080, 15450, 16383,
+    1, 84, 7, 256,                                   /* OSC 2 WAVE (measured) */
+        384, 2016, 6112, 11248, 13952, 15320, 16383,
     1, 87, 15, 160,                                  /* OSC 2 FREQUENCY, -7..+7 */
         0, 819, 1725, 2731, 3855, 5120, 6554, 8192,
         9830, 11264, 12528, 13653, 14659, 15564, 16383,
-    2, 45, 70, 15, 160,                              /* MOD 1, MOD 2 PITCH AMT */
-        3641, 4934, 5632, 6036, 6485, 6987, 7552, 8192,
-        8832, 9397, 9898, 10348, 10752, 11450, 12743,
+    2, 45, 70, 19, 160,                              /* MOD 1, MOD 2 PITCH AMT */
+        1890, 2470, 3641, 4934, 5632, 6036, 6485, 6987, 7552, 8192,
+        8832, 9397, 9898, 10348, 10752, 11450, 12743, 13914, 14493,
     1, 104, 4, 384,                                  /* FILTER KB TRACK */
         0, 4096, 8192, 16383,
     0
