@@ -26,3 +26,15 @@ def test_kbtrack_ratio_and_simulated_run(tmp_path):
     fits = json.loads((tmp_path / "summary.json").read_text())["fits"]
     for f in fits:
         assert abs(f["measured_ratio"] / f["firmware_ratio"] - 1.004) < 0.001
+
+
+def test_waveshape_rise_fraction_on_skewed_triangle():
+    import numpy as np
+    from sub37fw.measure.waveshape import average_cycle, shape_stats
+    sr, f = 48000, 220.0
+    t = np.arange(sr) / sr
+    ph = (t * f) % 1.0
+    for rise in (0.5, 0.63, 0.9):
+        x = np.where(ph < rise, ph / rise, (1 - ph) / (1 - rise)) * 2 - 1
+        c, _ = average_cycle(x, sr, f)
+        assert abs(shape_stats(c)["rise_fraction"] - rise) < 0.01
