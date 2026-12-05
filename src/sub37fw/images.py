@@ -1,0 +1,138 @@
+"""Convert between flash-data messages and flat firmware images.
+
+main  = TI C2000 (C28x) image. Word-addressed; the update programs words
+        from 0x3D8000 in 128-word pages.
+panel = ARM Cortex-M4F (TI LM4F/TM4C123 family, by its peripherals) image.
+        Byte-addressed from 0; carried as Intel HEX text, 32 data bytes
+        per line.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, List
+
+from .update import (HDR_MAIN, HDR_PANEL, HDR_PANEL_ANNOUNCE, RECORD_PAYLOAD, REC_MAIN, REC_PANEL,
+                     FlashMessage, Header, Record, main_checksum, panel_checksum)
+
+MAIN_BASE = 0x3D8000
+MAIN_PAGE = 128
+PANEL_LINE = 32
+
+
+@dataclass
+class MainImage:
+    base: int
+    words: List[int]
+
+    def to_bytes(self) -> bytes:
+        """Little-endian 16-bit words, the C28x's native byte order."""
+        return b"".join(w.to_bytes(2, "little") for w in self.words)
+
+    @classmethod
+    def from_bytes(cls, data: bytes, base: int = MAIN_BASE) -> "MainImage":
+        if len(data) % 2:
+            raise ValueError("main image must be a whole number of words")
+        return cls(base, [int.from_bytes(data[i:i + 2], "little") for i in range(0, len(data), 2)])
+
+
+def main_image_from_message(fm: FlashMessage) -> MainImage:
+    mem: Dict[int, int] = {}
+    for r in fm.records:
+        if r.type != REC_MAIN:
+            raise ValueError("not a main (C28x) record")
+        for k, w in enumerate(r.payload):
+            mem[r.addr + k] = w
+    lo, hi = min(mem), max(mem)
+    if len(mem) != hi - lo + 1:
+        raise ValueError("main image has holes")
+    return MainImage(lo, [mem[a] for a in range(lo, hi + 1)])
+
+
+def main_message_from_image(img: MainImage, rev: int, entry: int,
+                            region_pages: int = 0x300) -> FlashMessage:
+    """Build a main data message. ``entry`` (header words 12-13) is the C28x
+    entry point, the address of _c_int00; keep it in step with the image."""
+    recs = []
+    for off in range(0, len(img.words), MAIN_PAGE):
+        r = Record(REC_MAIN, img.base + off, img.words[off:off + MAIN_PAGE], 0)
+        r.checksum = main_checksum(r)
+        recs.append(r)
+    return FlashMessage(Header(HDR_MAIN, region_pages, rev, entry), recs)
+
+
+def panel_hex_from_message(fm: FlashMessage) -> str:
+    lines = []
+    for r in fm.records:
+        if r.type != REC_PANEL:
+            raise ValueError("not a panel (ARM) record")
+        lines.append(bytes(r.payload).decode("ascii"))
+    return "".join(lines)
+
+
+def parse_ihex(text: str) -> Dict[int, int]:
+    mem: Dict[int, int] = {}
+    base = 0
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        b = bytes.fromhex(ln[1:])
+        if ln[0] != ":" or sum(b) & 0xFF:
+            raise ValueError(f"bad Intel HEX line: {ln}")
+        n, addr, typ = b[0], (b[1] << 8) | b[2], b[3]
+        if typ == 0:
+            for k in range(n):
+                mem[base + addr + k] = b[4 + k]
+        elif typ == 1:
+            break
+        elif typ == 4:
+            base = ((b[4] << 8) | b[5]) << 16
+        else:
+            raise ValueError(f"unsupported Intel HEX record type {typ}")
+    return mem
+
+
+def panel_image_from_message(fm: FlashMessage) -> bytes:
+    mem = parse_ihex(panel_hex_from_message(fm))
+    if min(mem) != 0 or len(mem) != max(mem) + 1:
+        raise ValueError("panel image is not contiguous from address 0")
+    return bytes(mem[a] for a in range(len(mem)))
+
+
+def ihex_lines(image: bytes) -> List[str]:
+    if len(image) > 0x10000:
+        raise ValueError("images over 64 KB would need extended-address records; not implemented")
+    out = []
+    for off in range(0, len(image), PANEL_LINE):
+        chunk = image[off:off + PANEL_LINE]
+        rec = bytes([len(chunk), off >> 8, off & 0xFF, 0]) + chunk
+        out.append(":" + rec.hex().upper() + f"{(-sum(rec)) & 0xFF:02X}\n")
+    out.append(":00000001FF\n")
+    return out
+
+
+def panel_message_from_image(image: bytes, rev: int) -> FlashMessage:
+    lines = ihex_lines(image)
+    recs = []
+    buf = [0] * RECORD_PAYLOAD  # emulates Moog's reused, never-cleared line buffer
+    for i, ln in enumerate(lines):
+        text = list(ln.encode("ascii"))
+        buf[:len(text)] = text
+        # The EOF line's record carries the image length as its address.
+        addr = i * PANEL_LINE if i < len(lines) - 1 else len(image)
+        pad = buf[len(text):]
+        r = Record(REC_PANEL, addr, text, 0, pad if any(pad) else None)
+        r.checksum = panel_checksum(r)
+        recs.append(r)
+    return FlashMessage(Header(HDR_PANEL, len(lines) - 1, rev, len(image)), recs)
+
+
+def panel_announce(image: bytes, rev: int, checksum: int) -> FlashMessage:
+    """Header-only message sent at the end of step 3, ahead of the panel data.
+
+    Its checksum rule is not known yet (it is not the plain header sum), so
+    the caller must supply it. Only stock values are known to be valid.
+    """
+    return FlashMessage(Header(HDR_PANEL_ANNOUNCE, len(ihex_lines(image)) - 1, rev,
+                               len(image), checksum), [])

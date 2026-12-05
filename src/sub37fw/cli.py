@@ -1,0 +1,135 @@
+"""Command-line interface.
+
+  sub37fw info    FIRMWARE.zip
+  sub37fw extract FIRMWARE.zip -o OUTDIR
+  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin] [--panel PANEL.bin] -o OUTDIR
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import images, release, sysex, update
+
+
+def _flash_messages(data: bytes):
+    return [update.FlashMessage.from_message(m) for m in sysex.parse_file(data) if m.command == 0]
+
+
+def _extras(data: bytes):
+    return [m for m in sysex.parse_file(data) if m.command != 0]
+
+
+def cmd_info(a) -> int:
+    rel = release.load(a.firmware)
+    for ver, steps in sorted(rel.items()):
+        print(f"version {ver}")
+        for st, data in sorted(steps.items()):
+            for m in _extras(data):
+                print(f"  step {st}: command {m.command:#04x}, {len(m.to_bytes())} bytes")
+            for fm in _flash_messages(data):
+                h = fm.header
+                n, ok = fm.checksum_report()
+                label = "entry" if h.type == update.HDR_MAIN else "length"
+                print(f"  step {st}: header {h.type:#04x} count={h.count} rev={h.rev} "
+                      f"{label}={h.value:#x} records={n} checksums_ok={ok}")
+    return 0
+
+
+def cmd_extract(a) -> int:
+    rel = release.load(a.firmware)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for ver, steps in sorted(rel.items()):
+        info = {"version": ver}
+        if 2 in steps:
+            fm = _flash_messages(steps[2])[0]
+            img = images.main_image_from_message(fm)
+            (out / f"main_c28x_{ver}_{img.base:06x}.bin").write_bytes(img.to_bytes())
+            info["main"] = {"base_word_address": hex(img.base), "words": len(img.words),
+                            "entry_point": hex(fm.header.value),
+                            "header_rev": fm.header.rev, "header_count": fm.header.count}
+        if 4 in steps:
+            fm = _flash_messages(steps[4])[0]
+            img = images.panel_image_from_message(fm)
+            (out / f"panel_arm_{ver}_00000000.bin").write_bytes(img)
+            (out / f"panel_arm_{ver}.hex").write_text(images.panel_hex_from_message(fm))
+            info["panel"] = {"base_address": "0x0", "bytes": len(img), "header_rev": fm.header.rev}
+        if 3 in steps:
+            ann = _flash_messages(steps[3])
+            if ann:
+                info.setdefault("panel", {})["announce_checksum"] = hex(ann[0].header.checksum or 0)
+            for m in _extras(steps[3]):
+                p = out / f"step3_cmd{m.command:02x}_{ver}.syx"
+                p.write_bytes(m.to_bytes())
+        (out / f"info_{ver}.json").write_text(json.dumps(info, indent=2) + "\n")
+        print(f"extracted {ver} to {out}")
+    return 0
+
+
+def cmd_build(a) -> int:
+    rel = release.load(a.firmware)
+    if a.version not in rel:
+        print(f"version {a.version} not found in {a.firmware}", file=sys.stderr)
+        return 2
+    stock = rel[a.version]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    tag = a.version.replace(".", "_")
+
+    main_fm = _flash_messages(stock[2])[0]
+    if a.main:
+        img = images.MainImage.from_bytes(Path(a.main).read_bytes(), images.MAIN_BASE)
+        entry = int(a.entry, 0) if a.entry else main_fm.header.value
+        main_fm = images.main_message_from_image(img, main_fm.header.rev, entry, main_fm.header.count)
+
+    step3, step4 = stock.get(3), stock[4]
+    if a.panel:
+        panel_stock = images.panel_image_from_message(_flash_messages(stock[4])[0])
+        new_panel = Path(a.panel).read_bytes()
+        if new_panel != panel_stock:
+            # The announce header's checksum rule is unknown, so a changed panel
+            # image cannot be announced correctly yet.
+            print("refusing to build a modified panel image: the step-3 announce checksum "
+                  "rule is not known yet", file=sys.stderr)
+            return 2
+
+    files = {1: update.ENTER_UPDATE.to_bytes(), 2: main_fm.to_message().to_bytes(), 3: step3, 4: step4}
+    for st, data in files.items():
+        if data is None:
+            continue
+        p = out / f"sub37_{tag}_custom_step{st}.syx"
+        p.write_bytes(data)
+        same = stock.get(st) == data
+        print(f"wrote {p} ({len(data)} bytes){' identical to stock' if same else ''}")
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="sub37fw", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("info", help="summarise the update files in a Moog download")
+    p.add_argument("firmware")
+    p.set_defaults(func=cmd_info)
+    p = sub.add_parser("extract", help="write flat images for both processors")
+    p.add_argument("firmware")
+    p.add_argument("-o", "--out", required=True)
+    p.set_defaults(func=cmd_extract)
+    p = sub.add_parser("build", help="rebuild update .syx files, optionally with a modified main image")
+    p.add_argument("firmware")
+    p.add_argument("--version", required=True)
+    p.add_argument("--main", help="flat C28x image (little-endian words from 0x3D8000)")
+    p.add_argument("--entry", help="C28x entry point (_c_int00) for --main; defaults to the stock value")
+    p.add_argument("--panel", help="flat ARM image (only stock images are accepted for now)")
+    p.add_argument("-o", "--out", required=True)
+    p.set_defaults(func=cmd_build)
+    a = ap.parse_args(argv)
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

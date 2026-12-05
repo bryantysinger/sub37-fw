@@ -1,0 +1,15 @@
+# Moog's firmware is not ours to redistribute. Keep downloads and anything
+# derived from them (decoded images, disassembly, rebuilt .syx) out of git.
+firmware/
+work/
+runs/
+*.syx
+*.mfw
+*.bin
+*.hex
+*.zip
+
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/

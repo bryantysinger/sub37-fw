@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sub37fw"
+version = "0.1.0"
+description = "Tools for decoding, inspecting and rebuilding Moog Sub 37 / Subsequent 37 firmware update files"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+analysis = ["capstone>=5"]
+measure = ["numpy", "mido", "python-rtmidi", "sounddevice", "matplotlib"]
+test = ["pytest", "numpy"]
+
+[project.scripts]
+sub37fw = "sub37fw.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
