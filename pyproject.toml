@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Tools for decoding, inspecting and rebuilding Moog Sub 37 / Subsequent 37 firmware update files"
 readme = "README.md"
 requires-python = ">=3.9"
+license = {text = "MIT"}
 dependencies = []
 
 [project.optional-dependencies]
