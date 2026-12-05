@@ -78,14 +78,22 @@ own mappings (docs/notes.md), checked on the synth on 2026-12-05:
   1:1), with up to 14 cents of curvature over C2-C6, and the amounts pivot near
   MIDI 60 rather than the manual's MIDI 48. The latch uses the nominal values.
 
-- **Sharktooth (WAVE):** the Sub 37's triangle-to-saw morph is a skewed
-  triangle whose rising part grows linearly from 50% of the cycle (384) to
-  about 96% (saw). A Model D vs Voyager oscilloscope comparison on the Moog
-  forum puts the Model D's tri-saw at 25 on the Voyager's 0 (tri) to 88 (saw)
-  scale, 28% of the way; mapped onto our measured stops that is 2048 for
-  OSC 1 (rise about 63% of the cycle) and 2016 for OSC 2. A Phatty document
-  places it nearer the triangle (about 14% of the way); the Voyager figure was
-  chosen because it came from a side-by-side comparison with a real Model D.
+- **Sharktooth (WAVE):** the Sub 37's triangle-to-saw morph blends a
+  triangle into a saw. As the value rises, the peak moves later in the cycle
+  (rise fraction 0.51 at the triangle stop, about 0.96 at saw) and a vertical
+  drop back to the minimum at the end of each cycle grows (about 0.1 of the
+  full height at triangle, nearly all of it at saw). An earlier version of
+  this note called it a skewed triangle with no jump; the averaged cycles in
+  `measurements/2026-12-05/sharktooth/waveshape.png` show the drop. A Model D
+  vs Voyager oscilloscope comparison on the Moog forum puts the Model D's
+  tri-saw at 25 on the Voyager's 0 (tri) to 88 (saw) scale, 28% of the way;
+  mapped onto our measured stops that is 2048 for OSC 1 and 2016 for OSC 2.
+  Measured on 2026-12-05: rise fraction 0.629 and 0.631, second harmonic
+  0.149 and 0.146 of the fundamental, and the same shape on both: a rise to
+  the peak at 63% of the cycle, a linear fall to about -0.27, then a drop to
+  -1, the "shark fin" look. A Phatty document places the sharktooth nearer
+  the triangle (about 14% of the way); the Voyager figure was chosen because
+  it came from a side-by-side comparison with a real Model D.
 
 Common to all six:
 

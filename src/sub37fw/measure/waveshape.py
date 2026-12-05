@@ -7,6 +7,10 @@ Sub 37, and the sharktooth stops (2048 on OSC 1, 2016 on OSC 2) were chosen
 to be about 0.63. Also reports the 2nd and 3rd harmonics relative to the
 fundamental, and saves a plot of the averaged cycles.
 
+The rise fraction only says where the peak sits. In this region the Sub 37
+also ends each cycle with a vertical drop that grows from triangle to saw,
+so look at the plot as well as the numbers.
+
 usage:
   python -m sub37fw.measure.waveshape --out runs/sharktooth
   python -m sub37fw.measure.waveshape --values 1536,2048,2560 --out runs/shape
