@@ -1,0 +1,44 @@
+{
+  "started": "2026-12-05T08:27:06",
+  "midi": "Moog Sub 37",
+  "audio": "SSL 12",
+  "cutoff_cc": 64,
+  "fits": [
+    {
+      "amount": 8192,
+      "firmware_ratio": 1.0,
+      "measured_ratio": 1.0236,
+      "max_residual_cents": 13.67,
+      "step_ratio_range": [
+        0.9981,
+        1.0304
+      ],
+      "filter_hz_at_C3_fit": 304.82,
+      "notes_used": 13
+    },
+    {
+      "amount": 4096,
+      "firmware_ratio": 0.5,
+      "measured_ratio": 0.5132,
+      "max_residual_cents": 2.99,
+      "step_ratio_range": [
+        0.5074,
+        0.5157
+      ],
+      "filter_hz_at_C3_fit": 432.51,
+      "notes_used": 13
+    },
+    {
+      "amount": 16383,
+      "firmware_ratio": 2.0,
+      "measured_ratio": 2.0414,
+      "max_residual_cents": 37.2,
+      "step_ratio_range": [
+        1.962,
+        2.0612
+      ],
+      "filter_hz_at_C3_fit": 151.06,
+      "notes_used": 11
+    }
+  ]
+}

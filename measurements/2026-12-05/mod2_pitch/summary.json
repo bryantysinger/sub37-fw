@@ -1,0 +1,22 @@
+{
+  "started": "2026-12-05T08:25:19",
+  "midi": "Moog Sub 37",
+  "audio": "SSL 12",
+  "note": 57,
+  "base_hz": 220.1352,
+  "lfo_rate_cc": 40,
+  "swing_over_depth": 0.9989,
+  "midpoint_over_depth": -0.0008,
+  "reading": "square swings 0..depth",
+  "stop_values": {
+    "0.5": 8522,
+    "1": 8832,
+    "2": 9397,
+    "3": 9898,
+    "4": 10348,
+    "5": 10752,
+    "7": 11450,
+    "12": 12743,
+    "24": 14493
+  }
+}
