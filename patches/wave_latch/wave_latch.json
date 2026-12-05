@@ -1,0 +1,26 @@
+{
+  "name": "wave_latch",
+  "description": "OSC 1/2 WAVE knobs snap to six shapes while KNOB SHIFT is on",
+  "base_version": "1.2.0",
+  "blocks": [
+    {
+      "addr": "0x3efade",
+      "words": "2901 be06 5603 0ea9 ff5a 0200 f61f 5617 00a6 92ab 0006 b2bd 8d00 35a5 59a9 aabd 5aa8 a2bd 9294 6149 92a1 5250 6106 8f7e fb47 f5a3 caf0 6f05 f5a3 caec 8f7e fb41 1ba2 3fff 6903 8d80 3fff 28ac 0006 2901 30a2 c5a5 be05 2baa 2bac ff4d 58a9 0ea3 27c7 0fab 6108 92ac df01 9c01 2da9 000e fff8 6f1d 92ac 5206 671a 88a0 0eac 0fa6 6116 92ac 767e fade 80a9 9a01 94ac 767e fade 93a7 1ba8 0100 6905 08a8 ff00 55a2 6606 08a9 0100 54a2 6902 58ac 8895 80a6 0ea3 0fa7 6105 93a6 92a1 767d af8f 82be 86be 8bbe 0006 0180 1860 2c68 3700 3c5a 3fff 0180 17e0 2bf0 3680 3bd8 3fff",
+      "expect": "erased"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "OSC 1 WAVE knob",
+      "addr": "0x3dbaa7",
+      "old": "767d af8f",
+      "new": "767e fae9"
+    },
+    {
+      "label": "OSC 2 WAVE knob",
+      "addr": "0x3dbacf",
+      "old": "767d af8f",
+      "new": "767e fae9"
+    }
+  ]
+}

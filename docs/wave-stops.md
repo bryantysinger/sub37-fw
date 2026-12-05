@@ -59,6 +59,60 @@ nulls at A4.
 - After PANEL/INIT, the synth's MIDI settings had to be corrected before it
   responded; check MIDI IN channel and ports if a sweep shows no change.
 
+## Latch design
+
+Implemented in `patches/knob_latch/` (all six knobs) and `patches/wave_latch/`
+(WAVE only), firmware 1.2.0. The other knobs' stops come from the firmware's
+own mappings (docs/notes.md), checked on the synth on 2026-12-05:
+
+- **OSC 2 FREQUENCY:** after NOTE CAL, OSC 2 lands within 2 cents of the
+  firmware's target over ±7 semitones at A3 and A4 (integer semitones within
+  about 0.3 cents; half-semitones read about 0.7 cents sharp, consistent with
+  linear interpolation between per-note calibration entries). Before NOTE CAL
+  this unit had a 6.5 cent step at C5 shared by both oscillators.
+- **MOD 2 PITCH AMT:** a square LFO moves the pitch from the note to
+  note + depth (not ±depth); the depth is in semitones as the firmware's ×60
+  suggests, within about 1 cent up to 12 semitones.
+- **FILTER KB TRACK:** firmware ratio is exactly value/8192; this unit's
+  self-oscillating filter tracks about 2.3% wide at every amount (1.0236 at
+  1:1), with up to 14 cents of curvature over C2-C6, and the amounts pivot near
+  MIDI 60 rather than the manual's MIDI 48. The latch uses the nominal values.
+
+Common to all six:
+
+- **KNOB SHIFT selects the mode.** Off (the default): stock, continuous.
+  On (blinking): the latched knobs snap. The envelope knobs keep
+  their usual shifted meanings, so shift does both jobs while it is on.
+- **Knob only.** The hook replaces the knob walker's two calls to the
+  parameter setter, so MIDI CC/NRPN, preset recall and MOD-bus modulation
+  never pass through it and stay continuous. Note calibration's knob path is
+  a separate branch and is left stock.
+- **Equal zones** of knob travel, one per stop, so the knob feels like a
+  switch: 6 for WAVE, 15 for FREQUENCY and PITCH AMT, 4 for KB TRACK.
+- **Hysteresis without extra RAM.** If the stored value is one of this
+  knob's stops, the knob must move past that zone's edges (256 for WAVE, 160
+  for the 15-stop knobs, 384 for KB TRACK) to change it; otherwise it snaps
+  straight to its zone. The stored value is read through the parameter
+  table, so no extra state is kept.
+- **One event per step.** The setter is called only when the stop changes,
+  so MIDI out and the display see one message per step.
+- `knob_latch`: 220 of the 284 free words at 0x3EFADE, one packed stop table,
+  hooks at 0x3DB9F4 (MOD 1 PITCH), 0x3DBA5D (MOD 2 PITCH), 0x3DBA7F (OSC 2
+  FREQ), 0x3DBAA7 / 0x3DBACF (WAVE) and 0x3DBB8E (KB TRACK; its alternate
+  branch for another mode is left stock). Turning shift off and moving a knob
+  returns it to the knob's continuous value, as stock.
+
+## MIDI notes from the measurement work
+
+- Plain 7-bit CC 9/14 works (value × 128).
+- CC 41/46 (14-bit LSB) after the MSB **undoes** the MSB: the firmware
+  combines the LSB with the parameter's previous stored high bits. LSB
+  before MSB behaves like 7-bit.
+- NRPN 480/484 with data entry (CC 6 then CC 38) gives true 14-bit control:
+  the fine passes landed between CC steps with deeper nulls than any CC step.
+- After PANEL/INIT, the synth's MIDI settings had to be corrected before it
+  responded; check MIDI IN channel and ports if a sweep shows no change.
+
 ## Latch design (planned)
 
 - Six stops per oscillator: triangle, saw, square, 1/4, 1/8, narrowest,

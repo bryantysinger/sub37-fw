@@ -2,7 +2,7 @@
 
   sub37fw info    FIRMWARE.zip
   sub37fw extract FIRMWARE.zip -o OUTDIR
-  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin] [--panel PANEL.bin] -o OUTDIR
+  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin | --patch SPEC.json] [--panel PANEL.bin] -o OUTDIR
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import images, release, sysex, update
+from . import images, patch, release, sysex, update
 
 
 def _flash_messages(data: bytes):
@@ -79,10 +79,27 @@ def cmd_build(a) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     tag = a.version.replace(".", "_")
+    suffix = "custom"
 
     main_fm = _flash_messages(stock[2])[0]
+    if a.main and a.patch:
+        print("use --main or --patch, not both", file=sys.stderr)
+        return 2
+    img = None
     if a.main:
         img = images.MainImage.from_bytes(Path(a.main).read_bytes(), images.MAIN_BASE)
+    elif a.patch:
+        spec = patch.load(a.patch)
+        if spec.get("base_version") != a.version:
+            print(f"{a.patch} is built for {spec.get('base_version')}, not {a.version}", file=sys.stderr)
+            return 2
+        try:
+            img = patch.apply(images.main_image_from_message(main_fm), spec)
+        except patch.PatchError as e:
+            print(f"cannot apply {a.patch}: {e}", file=sys.stderr)
+            return 2
+        suffix = spec["name"]
+    if img is not None:
         entry = int(a.entry, 0) if a.entry else main_fm.header.value
         main_fm = images.main_message_from_image(img, main_fm.header.rev, entry, main_fm.header.count)
 
@@ -101,7 +118,7 @@ def cmd_build(a) -> int:
     for st, data in files.items():
         if data is None:
             continue
-        p = out / f"sub37_{tag}_custom_step{st}.syx"
+        p = out / f"sub37_{tag}_{suffix}_step{st}.syx"
         p.write_bytes(data)
         same = stock.get(st) == data
         print(f"wrote {p} ({len(data)} bytes){' identical to stock' if same else ''}")
@@ -123,6 +140,7 @@ def main(argv=None) -> int:
     p.add_argument("firmware")
     p.add_argument("--version", required=True)
     p.add_argument("--main", help="flat C28x image (little-endian words from 0x3D8000)")
+    p.add_argument("--patch", help="patch spec (JSON) to apply to the stock main image")
     p.add_argument("--entry", help="C28x entry point (_c_int00) for --main; defaults to the stock value")
     p.add_argument("--panel", help="flat ARM image (only stock images are accepted for now)")
     p.add_argument("-o", "--out", required=True)

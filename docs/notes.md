@@ -34,11 +34,14 @@ A running log. Each item says what it rests on, so it can be rechecked.
 - **Sources.** Strings are stored one character per word. They include
   `../CodeBox/AnalogInput.cpp` (assert text, so C++), TI-style `GPIOnn` names,
   "12 T Equal Temp." and "Panel Sound".
-- **Flash use.** The update programs 0x3D8000 to 0x3EFFFF (768 pages of 128
-  words). 1.2.0 uses up to 0x3EFADD, which leaves about 1,300 erased words at
-  the top of that range. The top sectors (0x3F0000 to 0x3F7FFF on an F2806x)
-  are not part of the update; the boot-to-flash entry and probably a resident
-  bootloader live there. Unconfirmed.
+- **Flash use.** The header announces 0x3D8000 to 0x3EFFFF (768 pages of
+  128 words); the records cover 0x3D8000 to 0x3EFBF9. 1.2.0's code and data
+  end at 0x3EFADD, so **0x3EFADE to 0x3EFBF9 (284 words) is the free space a
+  patch can use**. The update handler rejects records outside
+  0x3D8000-0x3EFBF9, and 0x3EFBFA-0x3EFBFF hold the image sum and a
+  valid flag (see "Update handler"). An earlier estimate of about 1,300 free
+  words counted that reserved tail and the unsent pages; it was wrong. The
+  top sectors (0x3F0000 to 0x3F7FFF on an F2806x) are not part of the update.
 
 - **Parameter registration.** `fn_3ed26a` is called 95 times in one long
   block (0x3DCxxx), once per parameter, with AL = the parameter's NRPN number
@@ -84,10 +87,43 @@ A running log. Each item says what it rests on, so it can be rechecked.
   instruction in the sibling entries at 0x3D8CCD [0x3D8C53]), and
   modulation stays continuous.
 
+- **OSC 2 FREQUENCY** (index 87, NRPN 487, CC 12/44, 14-bit). Callback
+  0x3D8BE9 → `fn_3d8bbe` writes a float semitone offset to engine +0x54A:
+  `R * g(v)`, where R = 7.0 (0x40E0) normally and 36.0 (0x4210) when engine
+  fields +0x5BA == 0, +0x5B9 != 0 and +0x5C5 == 0 (the manual's KB CTRL off
+  case). `fn_3d8b8c(v, k = 2.0)` is a shared bipolar curve (13 callers):
+  t = (v - 8192)/8191 above centre, (8192 - v)/8192 below, g = ±k t/(k + 1 - t),
+  so it is finer near centre; v = 16383 is forced to exactly +1. The divide
+  is assumed from `fn_3ecf84` (library routine, not traced). Semitone values
+  for R = 7: −7 0, −6 819, −5 1725, −4 2731, −3 3855, −2 5120, −1 6554,
+  0 8192, +1 9830, +2 11264, +3 12528, +4 13653, +5 14659, +6 15564, +7 16383.
+- **`fn_3d8b8c` callers.** The same curve with k = 0.25 (0x3E80) serves the
+  MOD amounts: PGM AMT (NRPN 444/469), PITCH AMT (445/470) and FILTER AMT
+  (446/471), MOD 1 callbacks around 0x3D9155-0x3D919C, MOD 2 around
+  0x3D8D3B-0x3D8D82. PITCH AMT is then multiplied by 60.0 (0x4270), so the
+  depth reads as ±60 semitones at the ends if the unit is semitones (to be
+  confirmed with `measure.modpitch`): +1 8832, +2 9397, +3 9898, +4 10348,
+  +5 10752, +7 11450, +12 12743, +24 14493 (negative depths mirror below
+  8192). FILTER AMT and PGM AMT are stored without a further scale.
+- **FILTER KB AMT** (NRPN 504, callback 0x3D88CE → `fn_3d88b4`): linear,
+  ratio = value / 8192 stored at engine +0x55C; values from 16380 up are
+  forced to 2.0. So 1:1 is exactly 8192 (CC 22 = 64).
 - **Knob path.** `fn_3db90a` walks knob objects (0x22 words each from
   +0x240 of the object at 0xD080). `fn_3e7a3d` decides whether a knob's
-  reading changed; if so `fn_3daf8f` sets the matching parameter index to the
-  knob value (+0x20), which reaches the same setter and callback as MIDI.
+  reading changed; if so `fn_3daf8f(AL = parameter index, AH = raw value
+  0-16383, XAR4 = object)` posts the same type-8 message MIDI NRPN does, so
+  knob and MIDI values share units. The OSC 1 WAVE call is at 0x3DBAA7
+  (index 0x50) and OSC 2 at 0x3DBACF (index 0x54), both after the
+  calibration-mode branch.
+- **KNOB SHIFT.** The flag is object field +0x35A5 (0x10625), nonzero while
+  the button blinks. `fn_3db36c` toggles it, clears +0x35A6, starts or stops
+  the blink timer and calls `fn_3db29e` (the LED); `fn_3dd3b3` is the blink
+  callback. `fn_3db7b3` and `fn_3dc612` turn it off when it is on (called from
+  several UI paths), and `fn_3dcc4a` clears it at start-up. The only reader
+  outside those is the knob walker: each of the eight envelope knobs picks
+  its normal or shifted index with it (0x69/0x6D, 0x6A/0x6E, 0x6B/0x6F,
+  0x6C/0x70 for one envelope, 0x7F/0x83 to 0x82/0x86 for the other). The
+  whole feature lives on the C28x.
 - **Wave calibration mode.** For the OSC 1/2 WAVE knobs there is a special
   case: when 0xAC25 and object field +0x35CD are set, the knob reading goes
   into the scale word 0xAA45/0xAA46 instead of the parameter, the wave is
@@ -101,6 +137,17 @@ A running log. Each item says what it rests on, so it can be rechecked.
   is not traced yet (0xAA45 = 0xA900 + 0x145, inside a settings object).
   **Do not send command 0x26 to a unit**: it is a factory calibration mode
   and saving from it could change the unit's wave calibration.
+
+- **Update handler.** The C28x receives the update itself: the SysEx handler
+  `fn_3e04a6` reaches `fn_3e7791` (dispatch on header type 0x12/0x31...),
+  `fn_3e757f` erases 0x3D8000-0x3EFFFF through the boot-ROM flash API
+  (0x3FFEBB, 0x3FFEDF), and `fn_3e76fa` programs each record. After the last
+  record it sums the words 0x3D8000-0x3EFBF9 (32-bit add) from flash and
+  programs the sum at 0x3EFBFC; 0x3EFBFE is a valid flag. At boot
+  `fn_3eb128` → `fn_3e785b` re-sums the image and records the result. Because
+  the stored sum is computed on the unit from what was written, a patched
+  image needs no checksum work on our side. How the code doing the erase
+  survives erasing its own sector (RAM copy or otherwise) is not traced.
 
 ## Panel processor: TI LM4F/TM4C123 (Cortex-M4F)
 
@@ -156,3 +203,7 @@ a separate region) is open, and it matters for brick risk.
 5. Exact ARM part number, and which chip scans the front-panel pots. The
    ARM image has no references to the TM4C ADCs either, so the pots may go
    through an external ADC or multiplexers.
+6. Recovery if the main application cannot run: the update receiver is in
+   the application, so a patch that breaks boot or the SysEx path would need
+   another route (a resident loader above 0x3F0000, or the F2806x boot-ROM
+   modes). Patches should leave start-up, MIDI and SysEx code untouched.

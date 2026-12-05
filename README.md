@@ -41,9 +41,42 @@ sub37fw build firmware/Subsequent_37_Firmware_v1.2.0.zip --version 1.2.0 \
 - `info_<ver>.json`: header fields, including the C28x entry point
 - `step3_cmd09_<ver>.syx`: the extra step-3 block (1.2.0 only)
 
-`build` writes four step files. Step 2 is built from `--main`, or from stock if
-omitted. Steps 1, 3 and 4 are stock. Modified panel images are refused until
-the step-3 announce checksum is understood.
+`build` writes four step files. Step 2 is built from `--main`, from a patch
+spec (`--patch`), or from stock if neither is given. Steps 1, 3 and 4 are
+stock. Modified panel images are refused until the step-3 announce checksum
+is understood.
+
+## Patches
+
+Each folder under `patches/` holds a C source, a linker command file, a
+`build.py` that compiles it with TI's C2000 tools, and the resulting JSON
+spec. The spec contains only the patch's own words and the stock words it
+expects at each hook, so it can be applied without the TI tools, and only to
+the release it was built for:
+
+```
+sub37fw build firmware/Subsequent_37_Firmware_v1.2.0.zip --version 1.2.0 \
+    --patch patches/knob_latch/knob_latch.json -o work/build/knob_latch
+```
+
+- `knob_latch` (1.2.0): with KNOB SHIFT blinking, six knobs snap to musical
+  stops. With shift off, and for MIDI and presets always, they are stock.
+  - OSC 1 / OSC 2 WAVE: triangle, saw, square, 1/4, 1/8, narrowest pulse
+  - OSC 2 FREQUENCY: semitones from −7 to +7
+  - MOD 1 / MOD 2 PITCH AMT: 0, ±1, 2, 3, 4, 5, 7, 12 semitones. With a
+    square LFO this gives in-tune trills from the note up (or down, for
+    negative depths) by that interval. MOD 1's depth is scaled by the mod
+    wheel by default, so its stops are exact intervals only at full wheel.
+  - FILTER KB TRACK: off, 1:2, 1:1, 2:1
+  The envelope knobs keep their usual shifted meanings while shift is on.
+  See [docs/wave-stops.md](docs/wave-stops.md).
+- `wave_latch` (1.2.0): the WAVE knobs only; a subset of `knob_latch`.
+
+To rebuild a spec after editing the C: `TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z
+python patches/knob_latch/build.py`.
+
+These are unofficial modifications. Flash at your own risk, and keep Moog's
+stock files to flash back.
 
 ## Measuring the WAVE stops
 
@@ -67,6 +100,36 @@ clipping. The script sets the mixer, filter, envelopes and modulation it
 depends on over MIDI. `--simulate` runs the whole thing against a synthetic
 synth. Each run writes `sweep.csv`, `stops.json`, `audio.npz`,
 `scores.png` and `stop_waveforms.png`.
+
+## Checking OSC 2 FREQUENCY
+
+The firmware maps the FREQUENCY value to semitones with a known curve (see
+[docs/notes.md](docs/notes.md)). `sub37fw.measure.freq` sets OSC 2 FREQUENCY
+over NRPN 487 to every semitone and half-semitone, measures OSC 2 against
+OSC 1 (the drift reference), and reports how far the oscillator lands from
+the firmware's target. It changes nothing stored on the synth.
+
+```
+python -m sub37fw.measure.freq --out runs/osc2_freq
+python -m sub37fw.measure.freq --notes 45,57,69 --out runs/osc2_freq_pitches
+```
+
+Same setup as the WAVE sweep (init panel, gain set), plus at least ten
+minutes of warm-up. Each note takes about a minute. Outputs: `freq.csv`,
+`summary.json`, `freq.png`.
+
+## MOD 2 PITCH AMT and filter key tracking
+
+```
+python -m sub37fw.measure.modpitch --out runs/mod2_pitch
+python -m sub37fw.measure.kbtrack --amounts 8192,4096,16383 --out runs/kbtrack
+```
+
+`modpitch` drives MOD 2 with a square LFO and measures the two pitches it
+alternates between at each PITCH AMT depth, which shows whether the square
+swings ±depth or 0..+depth. `kbtrack` silences the oscillators, turns the
+resonance up so the filter sings, and measures its pitch across the keyboard
+at each KB AMT value. Start with the interface gain low for `kbtrack`.
 
 ## Tests
 

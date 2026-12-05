@@ -1,0 +1,45 @@
+{
+  "started": "2026-12-05T08:05:44",
+  "midi": "Moog Sub 37",
+  "audio": "SSL 12",
+  "input": 1,
+  "kb_off": false,
+  "span_semitones": 7.0,
+  "points": 87,
+  "max_abs_error_cents": 6.747,
+  "rms_error_cents": 2.836,
+  "per_note": [
+    {
+      "note": 45,
+      "osc2_minus_osc1_at_centre_cents": 0.405,
+      "osc1_drift_cents": 0.026
+    },
+    {
+      "note": 72,
+      "osc2_minus_osc1_at_centre_cents": -0.247,
+      "osc1_drift_cents": 0.32
+    },
+    {
+      "note": 76,
+      "osc2_minus_osc1_at_centre_cents": -0.241,
+      "osc1_drift_cents": 0.29
+    }
+  ],
+  "semitone_values": {
+    "-7": 0,
+    "-6": 819,
+    "-5": 1725,
+    "-4": 2731,
+    "-3": 3855,
+    "-2": 5120,
+    "-1": 6554,
+    "0": 8192,
+    "1": 9830,
+    "2": 11264,
+    "3": 12528,
+    "4": 13653,
+    "5": 14659,
+    "6": 15564,
+    "7": 16383
+  }
+}
