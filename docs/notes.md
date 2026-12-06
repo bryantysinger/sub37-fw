@@ -265,3 +265,12 @@ a separate region) is open, and it matters for brick risk.
   parsing and 64-bit software float routines came along. Confirmed on
   hardware 2026-12-06: a full panel update (steps 3-4) through `hexscan`
   completed and the panel booted 1.2.0.
+- **First modified panel image, 2026-12-06.** Both "ARPEGGIATOR" strings in
+  the panel image (0x9F78, the PRESET EDIT menu entry, and 0xA1C6, its
+  submenu title) changed to "ARPEGGIATOX", built with `--panel` and sent as
+  steps 3 and 4 only (no steps 1-2): step 3 was accepted on its own, the panel
+  flashed and booted, and both strings showed the change. So the panel
+  firmware does not verify its own contents at start-up, and the image
+  builder (HEX lines, stale-buffer padding, record checksums, plain-sum
+  announce) is correct on hardware. Panel recovery after a broken panel image
+  is still untested; the expected route is re-sending stock steps 3 and 4.

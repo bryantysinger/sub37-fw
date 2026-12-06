@@ -86,7 +86,11 @@ using the files from `work/build/knob_latch`:
 Because the mod changes only the main processor, steps 1 and 2 are enough;
 this has been tested on hardware. If the display stays blank or ARP RATE keeps
 blinking after step 2, send steps 3 and 4 as well, which completes Moog's full
-procedure.
+procedure. A build that changes only the panel processor (`--panel`) likewise
+needs only steps 3 and 4 (also tested): step 3 blanks the display and makes
+ARP RATE blink rapidly, step 4 reprograms the panel, and the synth restarts.
+On a Mac, steps 1 and 2 take about 5-10 minutes and a full four-step update
+under 20, well under the times in Moog's instructions.
 
 **To go back to stock,** flash Moog's own `sub37_1_2_0_step1` to `step4.syx`
 the same way.
