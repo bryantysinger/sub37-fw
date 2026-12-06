@@ -58,3 +58,39 @@ def test_patch_refuses_checksum_area(rel):
     spec["blocks"][0]["addr"] = patch.WRITABLE_END - 4
     with pytest.raises(patch.PatchError):
         patch.apply(stock, spec)
+
+
+HEXSCAN = ROOT / "patches" / "hexscan" / "hexscan.json"
+
+
+def test_combined_build_and_reclaimed_space(rel):
+    stock = images.main_image_from_message(main_message(rel, "1.2.0"))
+    knob, hexs = patch.load(SPECS[1]), patch.load(HEXSCAN)
+    img = patch.apply_all(stock, [knob, hexs], "1.2.0")
+    for h in hexs["hooks"]:
+        assert img.words[h["addr"] - img.base: h["addr"] - img.base + 2] == h["new"]
+
+
+def test_reclaimed_block_needs_its_provider(rel):
+    stock = images.main_image_from_message(main_message(rel, "1.2.0"))
+    hexs = copy.deepcopy(patch.load(HEXSCAN))
+    hexs["provides"] = []
+    with pytest.raises(patch.PatchError, match="providing"):
+        patch.apply_all(stock, [hexs], "1.2.0")
+
+
+def test_reclaimed_block_must_be_inside_the_map(rel):
+    stock = images.main_image_from_message(main_message(rel, "1.2.0"))
+    hexs = copy.deepcopy(patch.load(HEXSCAN))
+    hexs["blocks"][0]["addr"] = 0x3EC588          # an interrupt handler, not free
+    with pytest.raises(patch.PatchError, match="free-space map"):
+        patch.apply_all(stock, [hexs], "1.2.0")
+
+
+def test_overlapping_patches_are_refused(rel):
+    stock = images.main_image_from_message(main_message(rel, "1.2.0"))
+    knob = patch.load(SPECS[1])
+    clash = copy.deepcopy(knob)
+    clash["name"] = "clash"
+    with pytest.raises(patch.PatchError, match="overlaps"):
+        patch.apply_all(stock, [knob, clash], "1.2.0")

@@ -2,7 +2,7 @@
 
   sub37fw info    FIRMWARE.zip
   sub37fw extract FIRMWARE.zip -o OUTDIR
-  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin | --patch SPEC.json] [--panel PANEL.bin] -o OUTDIR
+  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin | --patch SPEC.json [--patch SPEC.json ...]] [--panel PANEL.bin] -o OUTDIR
 """
 
 from __future__ import annotations
@@ -89,16 +89,22 @@ def cmd_build(a) -> int:
     if a.main:
         img = images.MainImage.from_bytes(Path(a.main).read_bytes(), images.MAIN_BASE)
     elif a.patch:
-        spec = patch.load(a.patch)
-        if spec.get("base_version") != a.version:
-            print(f"{a.patch} is built for {spec.get('base_version')}, not {a.version}", file=sys.stderr)
-            return 2
+        specs = []
+        for path in a.patch:
+            if not Path(path).is_file():
+                print(f"patch spec not found: {path}", file=sys.stderr)
+                return 2
+            spec = patch.load(path)
+            if spec.get("base_version") != a.version:
+                print(f"{path} is built for {spec.get('base_version')}, not {a.version}", file=sys.stderr)
+                return 2
+            specs.append(spec)
         try:
-            img = patch.apply(images.main_image_from_message(main_fm), spec)
+            img = patch.apply_all(images.main_image_from_message(main_fm), specs, a.version)
         except patch.PatchError as e:
-            print(f"cannot apply {a.patch}: {e}", file=sys.stderr)
+            print(f"cannot apply patches: {e}", file=sys.stderr)
             return 2
-        suffix = spec["name"]
+        suffix = "-".join(s["name"] for s in specs)
     if img is not None:
         entry = int(a.entry, 0) if a.entry else main_fm.header.value
         main_fm = images.main_message_from_image(img, main_fm.header.rev, entry, main_fm.header.count)
@@ -140,13 +146,17 @@ def main(argv=None) -> int:
     p.add_argument("firmware")
     p.add_argument("--version", required=True)
     p.add_argument("--main", help="flat C28x image (little-endian words from 0x3D8000)")
-    p.add_argument("--patch", help="patch spec (JSON) to apply to the stock main image")
+    p.add_argument("--patch", action="append", help="patch spec (JSON) to apply to the stock main image; repeat to combine patches")
     p.add_argument("--entry", help="C28x entry point (_c_int00) for --main; defaults to the stock value")
     p.add_argument("--panel", help="flat ARM image (only stock images are accepted for now)")
     p.add_argument("-o", "--out", required=True)
     p.set_defaults(func=cmd_build)
     a = ap.parse_args(argv)
-    return a.func(a)
+    try:
+        return a.func(a)
+    except FileNotFoundError as e:
+        print(f"file not found: {e.filename}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

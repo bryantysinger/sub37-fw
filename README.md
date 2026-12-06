@@ -151,6 +151,24 @@ TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z python patches/knob_latch/build.py
 ```
 
 - `knob_latch` (1.2.0): the mod described above.
+- `hexscan` (1.2.0): replaces
+  TI's library `sscanf`, which the firmware uses only to read the panel image's
+  Intel HEX lines during an update, with a 113-word hex reader. This frees
+  about 4,100 words for other mods (`docs/data/free_space_sscanf_1.2.0.json`).
+  Blocks in that space use `"expect": "reclaimed:sscanf"` and need `hexscan`
+  in the same build. Tested on hardware on 2026-12-06 together with
+  `knob_latch`: after flashing steps 1 and 2, Moog's panel update (steps 3
+  and 4) went through the new reader and completed, and the panel reported
+  1.2.0.
+
+Several patches can be combined; the tool refuses any two that write the same
+word:
+
+```
+sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
+    --patch patches/knob_latch/knob_latch.json \
+    --patch patches/hexscan/hexscan.json -o work/build/foundation
+```
 - `wave_latch` (1.2.0): the first version, WAVE knobs only, six shapes
   without the sharktooth. Kept for reference.
 

@@ -1,0 +1,41 @@
+{
+  "name": "hexscan",
+  "description": "Replaces TI's sscanf in the panel-update HEX reader with a small hex reader, freeing about 4,100 words (docs/data/free_space_sscanf_1.2.0.json)",
+  "base_version": "1.2.0",
+  "provides": [
+    "sscanf"
+  ],
+  "blocks": [
+    {
+      "addr": "0x3e40c8",
+      "words": "5230 6803 5239 690a 5020 5261 6803 5266 6903 9a10 0006 9ca9 0006 9cd0 0006 b2bd 5dad b600 dd86 5da5 6f0c 40a5 6c03 0202 6f02 0201 0901 5641 00a5 c4c5 df01 3fc6 c446 92c6 614c 88a9 0201 0746 1e46 92a6 5225 60f7 c446 2bac 92c6 5230 6410 88c6 92a6 523a 630e 350a 94a6 9cd0 2da9 0201 0746 1e46 c446 92c6 5230 63f2 92c6 6104 0201 0746 1e46 92ac 600f 28ac ffff 6f0c 5603 04ab 93ac caa6 9dff dc01 2da8 27a9 9b01 6f13 dc01 92c4 5220 61fd 5209 6404 520e 64f9 6f08 5200 6006 92a7 6010 76ff ffff 6f0d 2bab 9b00 92ac 6107 92c4 767e 40c8 88a9 5210 68dd 5300 60a8 8bbe 92a7 0006",
+      "expect": "reclaimed:sscanf"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "header (%2X%4X%2X)",
+      "addr": "0x3eb8b1",
+      "old": "767e d534",
+      "new": "767e 40d7"
+    },
+    {
+      "label": "data byte (%2X) 1",
+      "addr": "0x3eb8d4",
+      "old": "767e d534",
+      "new": "767e 40d7"
+    },
+    {
+      "label": "data byte (%2X) 2",
+      "addr": "0x3eb8f1",
+      "old": "767e d534",
+      "new": "767e 40d7"
+    },
+    {
+      "label": "data byte (%2X) 3",
+      "addr": "0x3eb90e",
+      "old": "767e d534",
+      "new": "767e 40d7"
+    }
+  ]
+}

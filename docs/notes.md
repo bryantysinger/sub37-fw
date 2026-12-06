@@ -249,3 +249,15 @@ a separate region) is open, and it matters for brick risk.
   identified.
 - **ARP RATE LED dimming bug** (Moog-confirmed, 1.2.0): not yet traced. Start
   from the global LED brightness parameter the editor sets.
+- **`hexscan` (sscanf replacement).** `patches/hexscan/hexscan.c`, built with
+  `--abi=coffabi` so a variadic call receives the buffer in XAR4 and the
+  format and output pointers on the stack, as the stock call sites pass them
+  (format at entry `*-SP[4]`, outputs at `*-SP[6]`, `[8]`, `[10]`). 113 words
+  at 0x3E40C8 (entry 0x3E40D7); the four `LCR 0x3ED534` in `fn_3eb890` become
+  `LCR 0x3E40D7`. Host tests parse every line of the 1.1.0 and 1.2.0 panel
+  images identically to a reference parse. The parser is TI's run-time
+  library `_scanfi.c` (its conversion string `"diouxp"` is in the image); the
+  firmware was linked with full printf/scanf support, so floating-point
+  parsing and 64-bit software float routines came along. Confirmed on
+  hardware 2026-12-06: a full panel update (steps 3-4) through `hexscan`
+  completed and the panel booted 1.2.0.
