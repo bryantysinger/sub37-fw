@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List
 
+from . import sysex
 from .update import (HDR_MAIN, HDR_PANEL, HDR_PANEL_ANNOUNCE, RECORD_PAYLOAD, REC_MAIN, REC_PANEL,
                      FlashMessage, Header, Record, main_checksum, panel_checksum)
 
@@ -136,3 +137,33 @@ def panel_announce(image: bytes, rev: int, checksum: int) -> FlashMessage:
     """
     return FlashMessage(Header(HDR_PANEL_ANNOUNCE, len(ihex_lines(image)) - 1, rev,
                                len(image), checksum), [])
+
+
+def restamp_announce(step3: bytes, checksum: "int | None", image: "bytes | None" = None) -> bytes:
+    """Step 3 with the panel announce header's checksum replaced.
+
+    checksum=None uses the plain header sum (words 0-13), the rule every other
+    header follows. The synth does not check this field (tested 2026-12-06,
+    docs/notes.md). If image is given, the header's line count and length are
+    set for that panel image. Everything else in step 3 is kept byte for byte.
+    """
+    out = []
+    found = 0
+    for m in sysex.parse_file(step3):
+        try:
+            fm = FlashMessage.from_message(m)
+        except ValueError:
+            out.append(m)
+            continue
+        if fm.header.type == HDR_PANEL_ANNOUNCE:
+            if image is not None:
+                fm.header.count = len(ihex_lines(image)) - 1
+                fm.header.value = len(image)
+            fm.header.checksum = checksum
+            found += 1
+            out.append(fm.to_message())
+        else:
+            out.append(m)
+    if found != 1:
+        raise ValueError(f"expected one announce header in step 3, found {found}")
+    return sysex.serialize(out)

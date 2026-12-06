@@ -229,8 +229,12 @@ a separate region) is open, and it matters for brick risk.
 - **Announce checksum (step 3) appears unchecked.** The 0x31 branch of
   `fn_3e7791` reads only the line count (word 2) and image length (words
   12-13); `fn_3e62f5` resets the panel processor and stores those two values.
-  No code compares header word 14. To be confirmed on hardware with a stock
-  panel image and a deliberately different announce checksum.
+  No code compares header word 14. **Confirmed on hardware 2026-12-06:** a
+  full update with Moog's step 3 re-stamped with the plain header sum
+  (0xFA45 instead of 0xFD6F) and stock step 4 completed, and the panel booted
+  1.2.0. Modified panel images can therefore be built (`--panel`); the
+  announce header carries the new image's line count and length and the plain
+  sum.
 - **1.2.0 step 3 extra block** (command 0x09) is a preset dump named
   "Init Preset": the 1.2.0 update also rewrites the INIT preset.
 - **LFOs** are objects in RAM at synth object +0x7EA (MOD 1) and +0x858

@@ -51,7 +51,7 @@ The gap patterns are fixed:
 | 10 | `0xFFFF` | unknown |
 | 11 | 0 | |
 | 12, 13 | value (lo, hi) | main: C28x entry point (`_c_int00`); panel: image length in bytes |
-| 14 | checksum | sum of words 0 to 13, mod 2¹⁶. **Not** for the announce header (`0x31`), whose rule is unknown |
+| 14 | checksum | sum of words 0 to 13, mod 2¹⁶. Moog's announce header (`0x31`) carries a different value, but the synth does not check it (tested 2026-12-06), so the plain sum works |
 | 15 | 0 | |
 
 ## Records (136 words)

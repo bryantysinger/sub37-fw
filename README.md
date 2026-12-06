@@ -137,8 +137,10 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 --main MAIN.bin -o work/build
 
 `build` writes four step files. Step 2 is built from `--main`, from a patch
 spec (`--patch`), or from stock if neither is given. Steps 1, 3 and 4 are
-stock. Modified panel images are refused until the step-3 announce checksum
-is understood.
+stock unless `--panel` gives a modified panel (ARM) image, in which case
+steps 3 and 4 are rebuilt for it. The step 3 announce checksum is not checked
+by the synth (tested 2026-12-06), so a modified image is announced with the
+plain header sum.
 
 ### Patches
 

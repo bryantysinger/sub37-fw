@@ -99,3 +99,39 @@ def test_modified_main_image_rebuilds_consistently(rel):
     back = _flash(data)
     assert back.checksum_report() == (len(back.records), len(back.records))
     assert images.main_image_from_message(back).words == words
+
+
+def test_restamp_announce_changes_only_the_checksum():
+    rel = release.load(FIRMWARE)
+    st3 = rel["1.2.0"][3]
+    from sub37fw import images
+    stock_value = 0xFD6F
+    assert images.restamp_announce(st3, stock_value) == st3
+    new = images.restamp_announce(st3, None)
+    assert len(new) == len(st3)
+    assert sum(a != b for a, b in zip(new, st3)) == 2
+
+
+def test_modified_panel_image_builds_and_decodes(tmp_path):
+    from sub37fw import cli
+    rel = release.load(FIRMWARE)
+    fm = [update.FlashMessage.from_message(m) for m in sysex.parse_file(rel["1.2.0"][4])][-1]
+    img = bytearray(images.panel_image_from_message(fm))
+    i = img.find(b"ARPEGGIATOR")
+    assert i > 0
+    img[i:i + 11] = b"ARPEGGIATOX"
+    p = tmp_path / "panel.bin"
+    p.write_bytes(bytes(img))
+    out = tmp_path / "out"
+    assert cli.main(["build", FIRMWARE, "--version", "1.2.0", "--panel", str(p), "-o", str(out)]) == 0
+    st4 = next(out.glob("*step4.syx")).read_bytes()
+    fm4 = [update.FlashMessage.from_message(m) for m in sysex.parse_file(st4)][-1]
+    assert images.panel_image_from_message(fm4) == bytes(img)
+    n, ok = fm4.checksum_report()
+    assert n == ok
+    st3 = next(out.glob("*step3.syx")).read_bytes()
+    ann = [update.FlashMessage.from_message(m) for m in sysex.parse_file(st3)
+           if m.command == 0][-1].header
+    assert ann.type == 0x31 and ann.value == len(img)
+    assert ann.count == len(images.ihex_lines(bytes(img))) - 1
+    assert ann.checksum is None                  # plain header sum

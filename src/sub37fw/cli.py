@@ -111,14 +111,23 @@ def cmd_build(a) -> int:
 
     step3, step4 = stock.get(3), stock[4]
     if a.panel:
-        panel_stock = images.panel_image_from_message(_flash_messages(stock[4])[0])
+        stock_fm = _flash_messages(stock[4])[0]
+        panel_stock = images.panel_image_from_message(stock_fm)
         new_panel = Path(a.panel).read_bytes()
         if new_panel != panel_stock:
-            # The announce header's checksum rule is unknown, so a changed panel
-            # image cannot be announced correctly yet.
-            print("refusing to build a modified panel image: the step-3 announce checksum "
-                  "rule is not known yet", file=sys.stderr)
-            return 2
+            # The synth ignores the step 3 announce checksum (tested 2026-12-06),
+            # so a modified image is announced with the plain header sum and its
+            # own line count and length.
+            step3 = images.restamp_announce(step3, None, new_panel)
+            step4 = images.panel_message_from_image(new_panel, stock_fm.header.rev).to_message().to_bytes()
+            suffix += "-panel"
+            print(f"panel image {a.panel}: {len(new_panel)} bytes (stock {len(panel_stock)})")
+
+    if a.announce_checksum:
+        value = None if a.announce_checksum == "sum" else int(a.announce_checksum, 0)
+        step3 = images.restamp_announce(step3, value)
+        print("step 3 announce checksum replaced "
+              f"({'plain header sum' if value is None else hex(value)})")
 
     files = {1: update.ENTER_UPDATE.to_bytes(), 2: main_fm.to_message().to_bytes(), 3: step3, 4: step4}
     for st, data in files.items():
@@ -147,8 +156,10 @@ def main(argv=None) -> int:
     p.add_argument("--version", required=True)
     p.add_argument("--main", help="flat C28x image (little-endian words from 0x3D8000)")
     p.add_argument("--patch", action="append", help="patch spec (JSON) to apply to the stock main image; repeat to combine patches")
+    p.add_argument("--announce-checksum", metavar="sum|VALUE",
+                   help="replace the step 3 announce checksum ('sum' = plain header sum); the synth ignores it")
     p.add_argument("--entry", help="C28x entry point (_c_int00) for --main; defaults to the stock value")
-    p.add_argument("--panel", help="flat ARM image (only stock images are accepted for now)")
+    p.add_argument("--panel", help="flat ARM (panel) image; steps 3 and 4 are rebuilt if it differs from stock")
     p.add_argument("-o", "--out", required=True)
     p.set_defaults(func=cmd_build)
     a = ap.parse_args(argv)
