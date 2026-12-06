@@ -207,3 +207,45 @@ a separate region) is open, and it matters for brick risk.
    the application, so a patch that breaks boot or the SysEx path would need
    another route (a resident loader above 0x3F0000, or the F2806x boot-ROM
    modes). Patches should leave start-up, MIDI and SysEx code untouched.
+
+## Findings, 2026-12-06
+
+- **Panel update parser (reclaimable space).** `fn_3eb890` reads each Intel
+  HEX line of the panel image (step 4) with a full scanf-style parser:
+  `fn_3ed534(buf, "%2X%4X%2X", ...)` for the header (it expects 3 fields) and
+  `"%2X"` (0x3EF92E) for each data byte, four calls in all. Nothing else uses
+  the parser. `analysis/c28x_reach.py` finds **4,106 words in 18 blocks**
+  reachable only through it (largest 1,689 words at 0x3E40C8); the map is in
+  `docs/data/free_space_sscanf_1.2.0.json`. Roots: the entry point, every
+  address-loading immediate in reachable code (iterated to a fixed point),
+  and every 32-bit value in flash or the initial RAM image that lands on an
+  instruction. Checked: no retained code calls, branches into, or loads an
+  address inside those blocks, and no stored pointer points into them; the
+  only references are the four parser calls. Code sitting among the parser's
+  routines but used elsewhere, and therefore excluded: fast-call helpers at
+  0x3ED7D9 and 0x3EDA77, and four interrupt handlers at 0x3EC588, 0x3EC5C1,
+  0x3EC5FC and 0x3EC635 registered by `fn_3e6ec7` (serial link set-up).
+  0x3EDA27 is an unreferenced (dead) routine.
+- **Announce checksum (step 3) appears unchecked.** The 0x31 branch of
+  `fn_3e7791` reads only the line count (word 2) and image length (words
+  12-13); `fn_3e62f5` resets the panel processor and stores those two values.
+  No code compares header word 14. To be confirmed on hardware with a stock
+  panel image and a deliberately different announce checksum.
+- **1.2.0 step 3 extra block** (command 0x09) is a preset dump named
+  "Init Preset": the 1.2.0 update also rewrites the INIT preset.
+- **LFOs** are objects in RAM at synth object +0x7EA (MOD 1) and +0x858
+  (MOD 2), reset on note-on when KB RESET is set (flags +0x5B2/+0x5B4).
+  `fn_3e7e13` is a phase-accumulator generator with a ten-way shape switch;
+  the S&H shape has not been located yet.
+- **Random number generator:** the C library LCG (x * 1103515245 + 12345)
+  appears four times: `fn_3d9d0b` (per-note VARIANCE detune, stored at
+  +0x672/+0x674), the NOISE LFO case of the PGM source switch `fn_3da088`
+  (12 cases in the manual's order), `fn_3dae1b` (a bit generator, likely arp
+  or sequencer), and `fn_3da86d`.
+- **Hidden "randomize patch":** `fn_3da86d` sets parameters 0x11-0x94 to
+  random values and writes a random preset name. The button handler
+  `fn_3dbe1b` calls it when two buttons (objects at +0x2726 and +0x2806) are
+  pressed together, after turning KNOB SHIFT off. Which buttons is not yet
+  identified.
+- **ARP RATE LED dimming bug** (Moog-confirmed, 1.2.0): not yet traced. Start
+  from the global LED brightness parameter the editor sets.

@@ -1,0 +1,97 @@
+{
+ "description": "C28x code reachable only through the scanf-style parser at 0x3ED534 (firmware 1.2.0). Reusable if the parser's four calls in fn_3eb890 are replaced. Produced by analysis/c28x_reach.py.",
+ "firmware": "1.2.0",
+ "total_words": 4106,
+ "runs": [
+  {
+   "start": "0x3e40c8",
+   "end_exclusive": "0x3e4761",
+   "words": 1689
+  },
+  {
+   "start": "0x3eadc8",
+   "end_exclusive": "0x3eaf6d",
+   "words": 421
+  },
+  {
+   "start": "0x3eb721",
+   "end_exclusive": "0x3eb88c",
+   "words": 363
+  },
+  {
+   "start": "0x3ebcbd",
+   "end_exclusive": "0x3ebe0a",
+   "words": 333
+  },
+  {
+   "start": "0x3ebf4e",
+   "end_exclusive": "0x3ebf65",
+   "words": 23
+  },
+  {
+   "start": "0x3ebf75",
+   "end_exclusive": "0x3ec000",
+   "words": 139
+  },
+  {
+   "start": "0x3ec31f",
+   "end_exclusive": "0x3ec37a",
+   "words": 91
+  },
+  {
+   "start": "0x3ec49d",
+   "end_exclusive": "0x3ec588",
+   "words": 235
+  },
+  {
+   "start": "0x3ec825",
+   "end_exclusive": "0x3ec8fc",
+   "words": 215
+  },
+  {
+   "start": "0x3ecd33",
+   "end_exclusive": "0x3ecdcf",
+   "words": 156
+  },
+  {
+   "start": "0x3ecef9",
+   "end_exclusive": "0x3ecf84",
+   "words": 139
+  },
+  {
+   "start": "0x3ed08f",
+   "end_exclusive": "0x3ed112",
+   "words": 131
+  },
+  {
+   "start": "0x3ed534",
+   "end_exclusive": "0x3ed548",
+   "words": 20
+  },
+  {
+   "start": "0x3ed74d",
+   "end_exclusive": "0x3ed77e",
+   "words": 49
+  },
+  {
+   "start": "0x3ed7af",
+   "end_exclusive": "0x3ed7d9",
+   "words": 42
+  },
+  {
+   "start": "0x3ed8e2",
+   "end_exclusive": "0x3ed90a",
+   "words": 40
+  },
+  {
+   "start": "0x3eda67",
+   "end_exclusive": "0x3eda72",
+   "words": 11
+  },
+  {
+   "start": "0x3eda9a",
+   "end_exclusive": "0x3edaa3",
+   "words": 9
+  }
+ ]
+}
