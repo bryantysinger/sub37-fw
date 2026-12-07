@@ -1,7 +1,7 @@
 {
   "name": "pgm_sources",
   "short": "pgm",
-  "description": "New PGM SRC mod sources: TURING 8, TURING16, RND.WALK (needs the matching panel image, see panel_edits.json)",
+  "description": "New PGM SRC mod sources: SHFTRG 8, SHFTRG16, RND.WALK (needs the matching panel image, see panel_edits.json)",
   "base_version": "1.2.0",
   "blocks": [
     {

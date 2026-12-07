@@ -1,0 +1,27 @@
+{
+  "name": "diag_pwm",
+  "short": "diag",
+  "description": "DIAGNOSTIC: KNOB SHIFT + GLIDE TIME selects a PWM output (table 0x1500 entries 0-14, or 0x1520) and blinks it n+1 times; not for normal use",
+  "base_version": "1.2.0",
+  "blocks": [
+    {
+      "addr": "0x3e437e",
+      "words": "767d 9873 28a9 4147 28a8 4449 8f01 3f40 0fc4 605c 8f01 3f42 92c4 6158 92c4 be01 9cff 72a6 8f41 3f44 8f01 3f43 0ac5 93a6 55c4 6611 8f01 3f44 1bc4 3e80 6827 7681 3f44 8f41 3f43 8f01 3f45 2bc6 2bc5 56bf 01c4 6f1c 8f01 3f44 1bc4 07d0 680f 8f01 3f45 2bc5 93c4 6009 8f41 3f45 8f01 3f43 56bf 01c5 0ac4 6f02 2bc4 8f01 3f43 93a6 55c4 6604 8f01 3f45 2bc4 520f 680f 8f01 3f45 92c4 6003 e590 6f04 e801 fc00 7700 bfa9 0f12 bda9 1520 0006 8f01 3f45 93c4 6003 e590 6f03 e802 2400 2901 5603 01a9 ff18 0015 8aa9 e203 00c4 0006 88a9 8d00 35a5 9294 612f 1ba8 3fff 6903 28a8 3fff 28ac 0011 2901 30a8 8f01 3f40 ff4d 88a9 28a8 4449 28a9 4147 0fc4 6007 8f01 3f42 80c4 0ea6 0fa7 6119 8f01 3f42 76c1 3f43 7ec4 8f41 3f45 28a9 4147 28a8 4449 7681 3f44 2bc7 8f01 3f40 2bc6 56bf 01c5 1ec4 0006 92a6 767d af8f 0006",
+      "expect": "reclaimed:sscanf"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "GLIDE TIME knob",
+      "addr": "0x3db99c",
+      "old": "767d af8f",
+      "new": "767e 43e4"
+    },
+    {
+      "label": "output tick, after fn_3d9873",
+      "addr": "0x3da869",
+      "old": "767d 9873",
+      "new": "767e 437e"
+    }
+  ]
+}

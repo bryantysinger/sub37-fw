@@ -4,8 +4,8 @@
   "option_string": {
     "stock_addr": "0x9e34",
     "append": [
-      "TURING 8",
-      "TURING16",
+      "SHFTRG 8",
+      "SHFTRG16",
       "RND.WALK"
     ]
   },

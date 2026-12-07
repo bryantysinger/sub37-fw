@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 NAME = "pgm_sources"
 BASE_VERSION = "1.2.0"
 STOCK_TABLE = 0x3EFAB4
-NAMES = ["TURING 8", "TURING16", "RND.WALK"]           # values 13, 14, 15
+NAMES = ["SHFTRG 8", "SHFTRG16", "RND.WALK"]           # values 13, 14, 15
 STOCK_COUNT = 13
 RANGE_WORDS = {"MOD 1 PGM SRC range": 0x3EE84B, "MOD 2 PGM SRC range": 0x3EE945}
 

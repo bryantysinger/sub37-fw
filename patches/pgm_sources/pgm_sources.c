@@ -2,11 +2,14 @@
  * New programmable mod sources (MOD n EDIT > PGM SRC) for the Subsequent 37,
  * firmware 1.2.0. Stock has 13 (FILT EG ... KB TRACK, values 0-12); this adds
  *
- *   13  TURING 8   8-step loop of random values; each step is replaced
+ *   13  SHFTRG 8   8-step loop of random values; each step is replaced
  *                  by a new random value with probability 1/8 as it plays
- *   14  TURING16   the same with 16 steps
+ *   14  SHFTRG16   the same with 16 steps
  *   15  RND.WALK   each step moves a random amount, up to 1/4 of the full
  *                  range, from the last one (reflected at the ends)
+ *
+ * The first two are modelled on Music Thing Modular's Turing Machine, a
+ * shift-register random looping sequencer; hence the names.
  *
  * All three step once per cycle of that bus's LFO rate, so the bus's RATE
  * knob sets the step rate and SYNC clocks it. With SOURCE on F.EG/PGM the

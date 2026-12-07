@@ -138,7 +138,7 @@ def test_panel_option_string_edit():
     opts = b"_* FILT EG|  AMP EG|KB TRACK\0"
     img[0x40:0x40 + len(opts)] = opts
     struct.pack_into("<I", img, 0x100, 0x40)
-    spec = {"option_string": {"stock_addr": "0x40", "append": ["TURING 8", "RND.WALK"]},
+    spec = {"option_string": {"stock_addr": "0x40", "append": ["SHFTRG 8", "RND.WALK"]},
             "pointers": ["0x100"]}
     out = panelpatch.apply(bytes(img), spec)
     assert out[:0x100] == img[:0x100]
