@@ -12,6 +12,10 @@ musical values" mode for six knobs. With KNOB SHIFT blinking:
 | MOD 1 / MOD 2 PITCH AMT | −24, −19, −12, −7, −5, −4, −3, −2, −1, 0, +1, +2, +3, +4, +5, +7, +12, +19, +24 semitones |
 | FILTER KB TRACK | off, 1:2, 1:1, 2:1 |
 
+WAVE and KB TRACK snap to the stop nearest the knob's position, so each
+stop sits where the panel markings put it. OSC 2 FREQUENCY and PITCH AMT
+split the knob's travel into equal zones, one per stop.
+
 With KNOB SHIFT off, every knob behaves exactly as stock. MIDI CC/NRPN,
 preset recall and modulation are never latched. The envelope knobs keep their
 usual shifted functions (delay, hold, velocity, key tracking) while shift is
@@ -145,7 +149,7 @@ needed.
 Patch specs (`patches/*/*.json`) hold only the patch's own words plus the
 stock words it expects at each hook, so a spec can only be applied to the
 release it was built for. Free space is tight: the main image has 284 unused
-words, of which `knob_latch` uses 226.
+words, of which `knob_latch` uses 279.
 
 Background and findings: [docs/notes.md](docs/notes.md) (processors, the
 parameter path, KNOB SHIFT, the update handler), [docs/format.md](docs/format.md)

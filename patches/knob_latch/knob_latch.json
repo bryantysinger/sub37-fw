@@ -6,7 +6,7 @@
   "blocks": [
     {
       "addr": "0x3efade",
-      "words": "88a8 2901 5603 0ea9 ff5a 0200 f61f 5617 00a6 92ab 0006 b2bd aabd a2bd fe04 80a9 8d00 35a5 5aa8 be00 2b41 9294 9341 c244 5200 9742 6124 76be fb76 8ea6 6f04 3aa9 0d41 8ea9 c4a0 2fc6 92aa 6119 d801 83a0 2bab 88aa de81 5b85 0ea7 0fa3 6003 28ab 0001 000e fffa 3aa9 0daa 1ea6 9286 9641 9286 9642 8ea6 92ab 61e3 3a44 0644 6150 28ac 000a 30a7 ff12 4511 1ea6 c4c6 1ba2 3fff 5bc6 6903 8d80 3fff 2d41 2901 36a2 ff4d 59a9 9241 6133 5200 6005 5201 56b9 01a6 6902 8841 de81 d000 2baa 8344 0ea3 2795 0fab 6105 d801 000e fffa 6f20 9241 54a0 691d 88a1 0ea0 0fa6 6119 92a0 9341 767e fade 5da9 9a01 9341 94a0 767e fade 9342 95a9 88a8 92a5 9342 55a9 6704 9ea8 54a2 6605 92a6 54a2 6902 59a0 8344 889d 0ea3 2baa 27a6 0fab 6107 93a6 6f02 93a2 92a7 767d af8f fe84 82be 86be 8bbe 0006 0001 0050 0007 0100 0180 0800 1860 2c68 3700 3c5a 3fff 0001 0054 0007 0100 0180 07e0 17e0 2bf0 3680 3bd8 3fff 0001 0057 000f 00a0 0000 0333 06bd 0aab 0f0f 1400 199a 2000 2666 2c00 30f0 3555 3943 3ccc 3fff 0002 002d 0046 0013 00a0 0762 09a6 0e39 1346 1600 1794 1955 1b4b 1d80 2000 2280 24b5 26aa 286c 2a00 2cba 31c7 365a 389d 0001 0068 0004 0180 0000 1000 2000 3fff 0000",
+      "words": "58a9 88a8 92a5 9b00 5200 6104 92a0 56b0 01a8 5300 6104 92a6 54a0 660c 2901 88a6 5603 0ea0 ff5a 0200 f61f 5617 00a6 92ab 0006 9294 d881 9494 ffc0 0006 b2bd aabd a2bd fe08 be00 c5a4 8d00 35a5 2b42 c248 8842 5aa9 9297 9741 7e43 6124 8f3e fbab 83a4 6f04 a0a9 0d42 83a9 8aa5 2fc4 92aa 6119 dd01 8aa5 2bab 88aa de81 5884 0ea2 0fa0 6003 28ab 0001 000e fffa a0a9 0daa 8aa9 9284 9642 9284 9643 83a4 92ab 61e3 a048 0648 6171 28ac 000a 30a2 ff12 4511 8aa9 8ac4 1b41 3fff 5bc4 6903 2841 3fff 9243 1843 7fff cca9 8000 9644 5200 6116 9242 2bac 5201 6918 9a01 8a48 d501 9342 767e fade 5441 6610 93ac 9a01 9d01 2da8 9342 94ac 55a9 66f2 6f07 2d42 9241 2901 36a9 ff4d 2da9 9242 6135 5200 6005 5201 56b9 01a6 6902 8842 de81 d100 2baa 8a48 0ea3 279c 0fab 6105 d901 000e fffa 6f22 9242 54a1 691f 88ac 0ea1 0fa6 611b 92a1 5d44 9342 767e fade 9645 9a01 9342 94a1 767e fade 88a9 9345 9243 94a6 88a9 9243 54a8 6704 9fa9 5541 6605 92a6 5441 6902 2da1 8a48 58ac 8894 0ea3 2baa 27a6 0fab 6108 93a6 6f02 9341 92a2 8aa7 767d af8f fe88 82be 86be 8bbe 0006 0001 0050 0007 8080 0180 0800 1860 2c68 3700 3c5a 3fff 0001 0054 0007 8080 0180 07e0 17e0 2bf0 3680 3bd8 3fff 0001 0057 000f 00a0 0000 0333 06bd 0aab 0f0f 1400 199a 2000 2666 2c00 30f0 3555 3943 3ccc 3fff 0002 002d 0046 0013 00a0 0762 09a6 0e39 1346 1600 1794 1955 1b4b 1d80 2000 2280 24b5 26aa 286c 2a00 2cba 31c7 365a 389d 0001 0068 0004 8180 0000 1000 2000 3fff 0000",
       "expect": "erased"
     }
   ],
@@ -15,37 +15,37 @@
       "label": "MOD 1 PITCH AMT knob",
       "addr": "0x3db9f4",
       "old": "767d af8f",
-      "new": "767e fae9"
+      "new": "767e fafc"
     },
     {
       "label": "MOD 2 PITCH AMT knob",
       "addr": "0x3dba5d",
       "old": "767d af8f",
-      "new": "767e fae9"
+      "new": "767e fafc"
     },
     {
       "label": "OSC 2 FREQUENCY knob",
       "addr": "0x3dba7f",
       "old": "767d af8f",
-      "new": "767e fae9"
+      "new": "767e fafc"
     },
     {
       "label": "OSC 1 WAVE knob",
       "addr": "0x3dbaa7",
       "old": "767d af8f",
-      "new": "767e fae9"
+      "new": "767e fafc"
     },
     {
       "label": "OSC 2 WAVE knob",
       "addr": "0x3dbacf",
       "old": "767d af8f",
-      "new": "767e fae9"
+      "new": "767e fafc"
     },
     {
       "label": "FILTER KB TRACK knob",
       "addr": "0x3dbb8e",
       "old": "767d af8f",
-      "new": "767e fae9"
+      "new": "767e fafc"
     }
   ]
 }

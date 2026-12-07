@@ -21,6 +21,15 @@ STOPS = {
     104: [0, 4096, 8192, 16383],
 }
 STOPS[70] = STOPS[45]
+NEAREST = {80, 84, 104}
+
+
+def edges(index):
+    """Lower edge of each zone after the first, as the patch computes them."""
+    st, n = STOPS[index], len(STOPS[index])
+    if index in NEAREST:
+        return [(st[z - 1] + st[z]) >> 1 for z in range(1, n)]
+    return [(z << 14) // n for z in range(1, n)]
 
 HARNESS = r"""
 unsigned int curvals[200], ncalls;
@@ -103,10 +112,32 @@ def test_unlisted_parameter_passes_through_with_shift_on(lib):
 def test_no_chatter_at_zone_edges(lib, index):
     s = Synth(lib)
     s.shift(True)
-    n = len(STOPS[index])
-    edge = (1 << 14) // n
+    edge = edges(index)[0]
     s.knob(index, edge + 400)             # well inside zone 1
     before = (s.cur[index], s.calls)
     for d in (5, -5, 3, -8, 0, 20, -20):
         s.knob(index, edge + d)
     assert (s.cur[index], s.calls) == before
+
+
+@pytest.mark.parametrize("index", sorted(NEAREST))
+def test_nearest_stop_zones_snap_to_the_closest_stop(lib, index):
+    s = Synth(lib)
+    s.shift(True)
+    st = STOPS[index]
+    for v in range(0, 16384, 97):
+        s.cur[index] = 12345             # not a stop, so no hysteresis
+        s.knob(index, v)
+        assert s.cur[index] == min(st, key=lambda x: (abs(x - v), x)), v
+
+
+@pytest.mark.parametrize("index", sorted(STOPS))
+def test_every_stop_reachable_from_both_ends(lib, index):
+    s = Synth(lib)
+    s.shift(True)
+    st, e = STOPS[index], [0] + edges(index) + [16384]
+    for z in range(len(st)):
+        for start in (0, 16383):
+            s.knob(index, start)
+            s.knob(index, (e[z] + e[z + 1]) // 2)
+            assert s.cur[index] == st[z], (z, start)
