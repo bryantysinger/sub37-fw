@@ -36,8 +36,8 @@ LFO period (none at the bottom of the knob, a time constant of half a period
 at the top), so the shape stays the same when you change the rate. Like an
 analog lag, heavy settings also reduce the depth: at full, a square keeps
 about 46% of its swing. The slew is saved with each preset, and it can be set
-over MIDI as NRPN 434 (MOD 1) and 454 (MOD 2), two parameters the manual
-lists as reserved. Moog's factory presets and the Init preset hold 0 there,
+over MIDI as NRPN 434 (MOD 1; CC 99 = 3, CC 98 = 50) and 454 (MOD 2;
+CC 99 = 3, CC 98 = 70), 14-bit, two parameters the manual lists as reserved. Moog's factory presets and the Init preset hold 0 there,
 so they load without slew. Checked on the synth with `measure.lfoslew`
 (fitted time constant within 1% of the design at every rate and shape) and
 `measure.presetslew` (stored values read back from presets).

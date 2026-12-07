@@ -363,3 +363,8 @@ a separate region) is open, and it matters for brick risk.
   found exactly the one user preset saved with slew (bank 10, preset 1,
   s = 0.089). Messages sent back to back after a program change were
   sometimes dropped; the script spaces them 4 ms apart.
+- **Slew over MIDI works through the stock path (2026-12-07).** NRPN 434 /
+  454 set the slew with no extra code: the firmware's generic NRPN handling
+  covers the reserved parameters. (CC 99 = 3 with CC 98 = 50 or 70; an
+  earlier test sent CC 98 = 54, which is NRPN 438, MOD 1 CTL4 AMT, and
+  looked like a failure.)
