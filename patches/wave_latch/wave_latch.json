@@ -1,5 +1,6 @@
 {
   "name": "wave_latch",
+  "short": "wl",
   "description": "OSC 1/2 WAVE knobs snap to six shapes while KNOB SHIFT is on",
   "base_version": "1.2.0",
   "blocks": [

@@ -274,3 +274,28 @@ a separate region) is open, and it matters for brick risk.
   builder (HEX lines, stale-buffer padding, record checksums, plain-sum
   announce) is correct on hardware. Panel recovery after a broken panel image
   is still untested; the expected route is re-sending stock steps 3 and 4.
+- **LFOs.** One control tick runs both LFOs: CPU timer 2 (period 75 us,
+  13.33 kHz; ISR at 0x3ED5D9, vector set in `fn_3ea9ad`) calls `fn_3da84f`
+  → `fn_3da3fc` → `fn_3eab53` once for MOD 1 (LFO object at synth +0x7EA,
+  0xCCAA) and once for MOD 2 (+0x858, 0xCD18). `fn_3eab53` calls the
+  generator `fn_3e7e13` (its only caller) on the LFO object +0x24 and stores
+  the float result at LFO +0x6C. Generator fields (16-bit words): +2 shape
+  code, +0x14 phase increment, +0x16 phase, +0x18 period in phase units
+  (the phase saturates at 100,000,000). The panel shape set by `fn_3eaa62`
+  maps triangle 0 → code 6, square 1 → 5, saw 2 → 2, ramp 3 → 3, S&H 4 → 9;
+  the same function sets the output range (triangle and S&H −1..+1 with
+  LFO +0x68 = 1; square, saw and ramp 0..1), which is why a square LFO on
+  pitch swings from 0 to +depth. S&H takes a new value on the tick after the
+  phase wraps. At 13.33 kHz an LFO near its top rate gets only a handful of
+  samples per cycle, held between ticks (unmeasured; the likely source of
+  the harsh audio-rate sound).
+- **KNOB SHIFT and RATE.** Stock KNOB SHIFT does not change the RATE knobs;
+  their setter calls are at 0x3DB9D2 (MOD 1, index 0x17) and 0x3DBA3B
+  (MOD 2, index 0x30). With SYNC on, the walker sends a clock division
+  instead: the raw reading (object +0x30A / +0x392) goes through
+  `fn_3e4d0e` and the table at 0x3EF890 to parameter 0x1B (0x3DB9C3) or
+  0x34 (0x3DBA2C). `patches/lfo_slew` hooks all four calls.
+- **Free RAM.** The stock image's RAM use (DP pages, immediates, flash
+  pointers, the C init image) ends at about 0x12B56 in L8; nothing refers to
+  0x12C00-0x13FFF. RAM is not cleared at reset. `lfo_slew` keeps 6 words at
+  0x13FF0 behind a magic word.

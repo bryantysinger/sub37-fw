@@ -1,0 +1,16 @@
+phase,bus,shape,rate,period_s,expected_s,fitted_s,pass,swing_cents,swing_ratio,expected_swing_ratio,fit,note
+stock,2,square,3584,2.2065,0.0,,,699.9,,,reference,
+stock,2,square,5120,1.1434,0.0,,,699.8,,,reference,
+stock,2,square,6656,0.5916,0.0,,,699.8,,,reference,
+stock,2,saw,5120,1.1426,0.0,,,687.0,,,reference,
+stock,2,ramp,5120,1.1415,0.0,,,683.5,,,reference,
+stock,2,triangle,5120,1.1429,0.0,,,1383.8,,,reference,
+stock,2,sh,5120,1.143,0.0,,,,,,steps,reference
+other,2,square,5120,1.1434,0.0,0.0012,True,699.8,0.9999,1.0,"cycle, rms 2.8 cents",
+slewed,2,square,3584,2.2065,0.5,0.4999,True,320.2,0.4575,0.4568,"cycle, rms 0.5 cents",
+slewed,2,square,5120,1.1434,0.5,0.4993,True,320.2,0.4576,0.4584,"cycle, rms 0.3 cents",
+slewed,2,square,6656,0.5916,0.5,0.4987,True,317.6,0.4538,0.4567,"cycle, rms 0.9 cents",
+slewed,2,saw,5120,1.1426,0.5,0.4949,True,166.1,0.2418,0.2395,"cycle, rms 0.9 cents",
+slewed,2,ramp,5120,1.1415,0.5,0.5016,True,164.2,0.2402,0.2403,"cycle, rms 0.8 cents",
+slewed,2,triangle,5120,1.1429,0.0,0.004,True,1380.7,0.9978,1.0,"cycle, rms 0.6 cents",
+slewed,2,sh,5120,1.143,0.5,0.4992,True,,,,"step decay, r2 0.991",

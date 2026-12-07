@@ -124,12 +124,12 @@ def test_modified_panel_image_builds_and_decodes(tmp_path):
     p.write_bytes(bytes(img))
     out = tmp_path / "out"
     assert cli.main(["build", FIRMWARE, "--version", "1.2.0", "--panel", str(p), "-o", str(out)]) == 0
-    st4 = next(out.glob("*step4.syx")).read_bytes()
+    st4 = next(out.glob("*-4.syx")).read_bytes()
     fm4 = [update.FlashMessage.from_message(m) for m in sysex.parse_file(st4)][-1]
     assert images.panel_image_from_message(fm4) == bytes(img)
     n, ok = fm4.checksum_report()
     assert n == ok
-    st3 = next(out.glob("*step3.syx")).read_bytes()
+    st3 = next(out.glob("*-3.syx")).read_bytes()
     ann = [update.FlashMessage.from_message(m) for m in sysex.parse_file(st3)
            if m.command == 0][-1].header
     assert ann.type == 0x31 and ann.value == len(img)

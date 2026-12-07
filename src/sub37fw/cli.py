@@ -78,8 +78,8 @@ def cmd_build(a) -> int:
     stock = rel[a.version]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    tag = a.version.replace(".", "_")
-    suffix = "custom"
+    tag = a.version.replace(".", "")
+    parts = []
 
     main_fm = _flash_messages(stock[2])[0]
     if a.main and a.patch:
@@ -88,6 +88,7 @@ def cmd_build(a) -> int:
     img = None
     if a.main:
         img = images.MainImage.from_bytes(Path(a.main).read_bytes(), images.MAIN_BASE)
+        parts.append("main")
     elif a.patch:
         specs = []
         for path in a.patch:
@@ -104,7 +105,7 @@ def cmd_build(a) -> int:
         except patch.PatchError as e:
             print(f"cannot apply patches: {e}", file=sys.stderr)
             return 2
-        suffix = "-".join(s["name"] for s in specs)
+        parts += [s.get("short", s["name"]) for s in specs]
     if img is not None:
         entry = int(a.entry, 0) if a.entry else main_fm.header.value
         main_fm = images.main_message_from_image(img, main_fm.header.rev, entry, main_fm.header.count)
@@ -120,7 +121,7 @@ def cmd_build(a) -> int:
             # own line count and length.
             step3 = images.restamp_announce(step3, None, new_panel)
             step4 = images.panel_message_from_image(new_panel, stock_fm.header.rev).to_message().to_bytes()
-            suffix += "-panel"
+            parts.append("pnl")
             print(f"panel image {a.panel}: {len(new_panel)} bytes (stock {len(panel_stock)})")
 
     if a.announce_checksum:
@@ -133,7 +134,7 @@ def cmd_build(a) -> int:
     for st, data in files.items():
         if data is None:
             continue
-        p = out / f"sub37_{tag}_{suffix}_step{st}.syx"
+        p = out / f"{a.name or '-'.join(['s37', tag] + parts)}-{st}.syx"
         p.write_bytes(data)
         same = stock.get(st) == data
         print(f"wrote {p} ({len(data)} bytes){' identical to stock' if same else ''}")
@@ -160,6 +161,7 @@ def main(argv=None) -> int:
                    help="replace the step 3 announce checksum ('sum' = plain header sum); the synth ignores it")
     p.add_argument("--entry", help="C28x entry point (_c_int00) for --main; defaults to the stock value")
     p.add_argument("--panel", help="flat ARM (panel) image; steps 3 and 4 are rebuilt if it differs from stock")
+    p.add_argument("--name", help="file name stem (default s37-<version>-<patches>); files are <stem>-<step>.syx")
     p.add_argument("-o", "--out", required=True)
     p.set_defaults(func=cmd_build)
     a = ap.parse_args(argv)

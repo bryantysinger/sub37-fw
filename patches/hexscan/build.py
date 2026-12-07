@@ -64,6 +64,7 @@ def main() -> int:
         sys.exit("patch sections are not contiguous")
     spec = {
         "name": NAME,
+        "short": "hx",
         "description": "Replaces TI's sscanf in the panel-update HEX reader with a small hex reader, "
                        "freeing about 4,100 words (docs/data/free_space_sscanf_1.2.0.json)",
         "base_version": BASE_VERSION,

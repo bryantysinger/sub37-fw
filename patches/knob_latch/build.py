@@ -73,6 +73,7 @@ def main() -> int:
 
     spec = {
         "name": NAME,
+        "short": "kl",
         "description": "With KNOB SHIFT on, OSC 1/2 WAVE, OSC 2 FREQUENCY, MOD 1/2 PITCH AMT and KB TRACK snap to musical stops",
         "base_version": BASE_VERSION,
         "blocks": [{"addr": f"{lo:#x}", "words": hexwords(words), "expect": "erased"}],

@@ -28,6 +28,17 @@ Notes on the stops:
   but the analog filter tracks a little wide). Details in
   [docs/wave-stops.md](docs/wave-stops.md).
 
+A second mod, `lfo_slew`, adds slew (lag) to the LFOs. With KNOB SHIFT
+blinking, MOD 1 RATE and MOD 2 RATE set the slew for that bus's LFO instead
+of its rate, with SYNC on or off. The lag rounds off the square, saw, ramp
+and S&H shapes; the triangle is left alone. The amount is a fraction of the
+LFO period (none at the bottom of the knob, a time constant of half a period
+at the top), so the shape stays the same when you change the rate. Like an
+analog lag, heavy settings also reduce the depth: at full, a square keeps
+about 46% of its swing. The slew is not saved in presets and is off after
+power-up. Checked on the synth with `measure.lfoslew` (fitted time constant
+within 1% of the design at every rate and shape).
+
 > **Disclaimer.** This is an unofficial modification, not made or endorsed by
 > Moog Music. Flashing modified firmware is at your own risk. Moog's normal
 > update procedure restores the stock firmware, and it has been used to flash
@@ -65,7 +76,9 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
     --patch patches/knob_latch/knob_latch.json -o work/build/knob_latch
 ```
 
-This writes four files, `sub37_1_2_0_knob_latch_step1.syx` to `step4.syx`.
+This writes four files, `s37-120-kl-1.syx` to `s37-120-kl-4.syx`: the
+version, each patch's short name, and the update step. `--name` sets your own
+stem.
 Only step 2 differs from Moog's; the tool says so for the others ("identical
 to stock").
 
@@ -175,6 +188,19 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
     --patch patches/knob_latch/knob_latch.json \
     --patch patches/hexscan/hexscan.json -o work/build/foundation
 ```
+- `lfo_slew` (1.2.0): the LFO slew described above. Lives in the space
+  `hexscan` frees, so it needs `hexscan` in the same build:
+
+  ```
+  sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
+      --patch patches/hexscan/hexscan.json \
+      --patch patches/knob_latch/knob_latch.json \
+      --patch patches/lfo_slew/lfo_slew.json -o work/build/slew
+  ```
+
+  It hooks the LFO tick's call to the waveform generator and the four
+  RATE knob calls (rate and SYNC division, per bus), and keeps its two
+  settings in otherwise unused RAM (docs/notes.md).
 - `wave_latch` (1.2.0): the first version, WAVE knobs only, six shapes
   without the sharktooth. Kept for reference.
 
@@ -209,6 +235,11 @@ On Python 3.14, `python-rtmidi` may need building without JACK:
 - `python -m sub37fw.measure.kbtrack --amounts 8192,4096,16383 --out runs/kbtrack`:
   filter key tracking with the filter self-oscillating (start with the gain
   low).
+- `python -m sub37fw.measure.lfoslew --out runs/lfoslew`: checks the
+  `lfo_slew` patch. Puts the LFO on pitch, tracks the pitch over time, and
+  fits the slew from the shape of each cycle; stops three times for you to
+  set the slew from the panel. The pitch-over-time tools are in
+  `measure/pitchtrack.py` for other modulation tests.
 
 Most scripts have `--simulate` to run against a synthetic synth. Results
 from the author's unit are in `measurements/`.

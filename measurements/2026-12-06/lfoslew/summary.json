@@ -1,0 +1,16 @@
+{
+  "started": "2026-12-06T16:18:59",
+  "midi": "Moog Sub 37",
+  "audio": "SSL 12",
+  "bus": 2,
+  "note": 69,
+  "depth_semitones": 7.0,
+  "rates": [
+    3584,
+    5120,
+    6656
+  ],
+  "checks": 8,
+  "passed": 8,
+  "failed": []
+}

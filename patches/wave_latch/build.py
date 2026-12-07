@@ -69,6 +69,7 @@ def main() -> int:
 
     spec = {
         "name": NAME,
+        "short": "wl",
         "description": "OSC 1/2 WAVE knobs snap to six shapes while KNOB SHIFT is on",
         "base_version": BASE_VERSION,
         "blocks": [{"addr": f"{lo:#x}", "words": hexwords(words), "expect": "erased"}],
