@@ -1,0 +1,76 @@
+# Roadmap
+
+Mods, fixes and infrastructure we have identified, with what we know about
+each in the 1.2.0 firmware. Requests come from the Moog forum threads "Sub 37
+feature suggestions - firmware updates", "Sub 37 rumors/new features
+wishlist" and "Sub 37 Firmware bugs" (mostly 2014-2016, so some were met by
+later Moog releases), and from the project's Discord.
+
+## Done
+
+| Mod | Request it answers | Status |
+|---|---|---|
+| `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
+| `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0 |
+| `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
+
+## Small, in traced code (next candidates)
+
+- **Arp RATE LED keeps blinking when the arp/sequencer is off.** Moog-confirmed
+  bug, requested since 1.0.2. Untraced; start from the LED driver.
+- **LFO fade-in (delay/attack) and one-shot LFO.** Repeated forum requests.
+  Fade-in is post-processing on the LFO output, next to `lfo_slew`'s hook at
+  0x3EAB79. One-shot: the generator only resets its phase at the wrap when
+  the flag at generator +0x10 is zero; untested whether setting it holds the
+  LFO at the end of a cycle. `measure.lfoslew`'s machinery tests either.
+- **Triplet (and other) sync divisions for the LFOs.** SYNC maps the RATE knob
+  through `fn_3e4d0e` and the table at 0x3EF890 to parameter 0x1B / 0x34.
+  Check whether the arp uses the same table, and what the display shows.
+- **Slower LFO range / quick access to the slowest rate.** The rate becomes a
+  phase increment against a 100,000,000 phase span at 13.33 kHz.
+- **LFO reset on legato notes without retriggering the amp EG** (forum).
+- **Hidden randomize patch.** `fn_3da86d`, called from `fn_3dbe1b` on a
+  two-button combination (objects +0x2726, +0x2806). Identify the buttons,
+  document it; the forum asked for randomize "reachable from the Init
+  button", with a degree setting.
+
+## Display (needs the main-to-panel link)
+
+The most requested group, on the forum and Discord. All need the main
+processor to send text or values to the panel, so the first step is tracing
+that link and finding or adding a "show this briefly" message, then checking
+free flash in the panel image.
+
+1. **Synced LFO division** (1/4, 1/8T, ...) while turning RATE with SYNC on.
+   The division index is already computed (table at 0x3EF890). First user of
+   the link.
+2. **BPM** while turning the arp/clock RATE knob.
+3. **Current vs stored value** while turning any knob (as on the Novation
+   Peak). Needs a name and unit format per parameter; the decoded bipolar
+   curves give real units (semitones, ratios).
+
+## Larger or untraced
+
+- Pitch wheel, mod wheel and aftertouch as mod sources (mod source switch
+  around `fn_3da088`).
+- LFOs with direct destinations, outside the mod buses.
+- Sequencer: back/forth for sequences, backwards / ping-pong / random play,
+  sequences stored separately from presets, arp or sequencer on one
+  oscillator only.
+- Velocity curve or calibration (the keybed's range is a hardware limit).
+- Smoother LFOs at audio rates: the 13.33 kHz tick holds each value, which is
+  the likely cause of harsh audio-rate LFO sounds. Measure first (spectral),
+  then interpolate or smooth at high rates.
+- Slew amount in a panel menu, instead of or as well as KNOB SHIFT + RATE.
+
+## Infrastructure
+
+- **Allocation registry:** a file recording which patch owns which free
+  blocks, call sites and RAM, for people modding in parallel.
+- **Knob dispatcher:** one hook per knob call site shared by several mods,
+  when two mods need the same site.
+
+## Tests still open
+
+- Panel recovery: re-sending stock steps 3 and 4 after a broken panel image.
+- `lfo_slew` with the synth following external MIDI clock.
