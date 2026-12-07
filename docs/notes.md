@@ -299,3 +299,37 @@ a separate region) is open, and it matters for brick risk.
   pointers, the C init image) ends at about 0x12B56 in L8; nothing refers to
   0x12C00-0x13FFF. RAM is not cleared at reset. `lfo_slew` keeps 6 words at
   0x13FF0 behind a magic word.
+- **Programmable mod sources (PGM SRC), traced 2026-12-06.** Parameters 41
+  (MOD 1) and 66 (MOD 2), range 13 in the parameter table (word 1 of the
+  entry; the 1.2.0 manual's NRPN table still says 8). On the C28x,
+  `fn_3da088` (called twice from `fn_3da3fc`, once per bus, AH = bus) is the
+  source switch: case 0 (FILT EG) and anything above 12 take the default
+  path; cases 1-12 go through a 12-entry jump table at 0x3EFAB4
+  (`CMPB AL,#0xB` at 0x3DA08B, `MOVL XAR7,#0x3EFAB4` at 0x3DA08E). Each case
+  returns the source value as a float in R0H. Case 4 (NOISE LFO) is the LCG.
+  On the panel, menus are data tables of (layout word, string pointer) pairs;
+  MOD 1 EDIT is at 0xB578 and MOD 2 EDIT at 0xB618. The PGM SRC value item
+  points to the option string at 0x9E34 (pointers at 0xB588 and 0xB628):
+  `_*` then 8-character names separated by `|`. The panel's value formatter
+  (0x474E) counts the `|` with `fn_92dc` and converts the 14-bit value to an
+  option index with `fn_8d88(lo, hi, v)` = lo + round(v·(hi−lo)/16383). So
+  the panel takes its option count from the string and the C28x from the
+  parameter range; adding sources means a longer string (moved to free
+  space, both pointers updated), a larger range on both parameters, and a
+  longer jump table on the C28x.
+- **PGM SRC and the bus LFO.** With SOURCE on F.EG/PGM, `fn_3d91b4` (MOD 1)
+  and `fn_3d8ec0` (MOD 2) reconfigure the bus's own LFO generator: PGM SRC
+  SINE LFO (3) sets it to sine (code 7), NOISE LFO (4) to noise (code 4), and
+  every other value parks it (shape 5, code 0: the phase stops wrapping). So
+  the "extra" sine and noise LFOs are the bus LFO itself, still on RATE.
+  `patches/pgm_sources` therefore keeps its own phase from the generator's
+  increment and period. Its panel half is the first panel image larger than
+  stock (62,154 bytes against 62,008); Moog's 1.1.0 to 1.2.0 panel grew by
+  72 bytes, so the updater handles other lengths, but this size is untested.
+- **MOD LED and the bipolar flag.** `fn_3d8e81` sets synth +0x546 (MOD 1)
+  and +0x547 (MOD 2) to the bus source's polarity: the LFO's own flag
+  (+0x68: 1 for triangle and S&H) for LFO shapes, and for F.EG/PGM 1 only
+  when PGM SRC is SINE or NOISE. `fn_3da3fc` then drives the LED with
+  (x+1)/2 when the flag is set and x otherwise, so a bipolar source without
+  the flag leaves the LED dark for its negative half. The flag does not
+  change the modulation itself.

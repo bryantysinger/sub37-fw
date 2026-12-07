@@ -1,0 +1,16 @@
+{
+  "name": "pgm_sources",
+  "base_version": "1.2.0",
+  "option_string": {
+    "stock_addr": "0x9e34",
+    "append": [
+      "TURING 8",
+      "TURING16",
+      "RND.WALK"
+    ]
+  },
+  "pointers": [
+    "0xb588",
+    "0xb628"
+  ]
+}

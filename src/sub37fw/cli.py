@@ -2,7 +2,7 @@
 
   sub37fw info    FIRMWARE.zip
   sub37fw extract FIRMWARE.zip -o OUTDIR
-  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin | --patch SPEC.json [--patch SPEC.json ...]] [--panel PANEL.bin] -o OUTDIR
+  sub37fw build   FIRMWARE.zip --version 1.2.0 [--main MAIN.bin | --patch SPEC.json [--patch SPEC.json ...]] [--panel PANEL.bin | --panel-patch EDITS.json] -o OUTDIR
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import images, patch, release, sysex, update
+from . import images, panelpatch, patch, release, sysex, update
 
 
 def _flash_messages(data: bytes):
@@ -111,10 +111,28 @@ def cmd_build(a) -> int:
         main_fm = images.main_message_from_image(img, main_fm.header.rev, entry, main_fm.header.count)
 
     step3, step4 = stock.get(3), stock[4]
-    if a.panel:
+    if a.panel and a.panel_patch:
+        print("use --panel or --panel-patch, not both", file=sys.stderr)
+        return 2
+    if a.panel or a.panel_patch:
         stock_fm = _flash_messages(stock[4])[0]
         panel_stock = images.panel_image_from_message(stock_fm)
-        new_panel = Path(a.panel).read_bytes()
+        if a.panel:
+            new_panel, panel_desc = Path(a.panel).read_bytes(), a.panel
+        else:
+            new_panel, names = panel_stock, []
+            for path in a.panel_patch:
+                spec = panelpatch.load(path)
+                if spec.get("base_version") != a.version:
+                    print(f"{path} is built for {spec.get('base_version')}, not {a.version}", file=sys.stderr)
+                    return 2
+                try:
+                    new_panel = panelpatch.apply(new_panel, spec)
+                except panelpatch.PanelPatchError as e:
+                    print(f"cannot apply panel edits: {e}", file=sys.stderr)
+                    return 2
+                names.append(spec["name"])
+            panel_desc = "edits from " + ", ".join(names)
         if new_panel != panel_stock:
             # The synth ignores the step 3 announce checksum (tested 2026-12-06),
             # so a modified image is announced with the plain header sum and its
@@ -122,7 +140,7 @@ def cmd_build(a) -> int:
             step3 = images.restamp_announce(step3, None, new_panel)
             step4 = images.panel_message_from_image(new_panel, stock_fm.header.rev).to_message().to_bytes()
             parts.append("pnl")
-            print(f"panel image {a.panel}: {len(new_panel)} bytes (stock {len(panel_stock)})")
+            print(f"panel image ({panel_desc}): {len(new_panel)} bytes (stock {len(panel_stock)})")
 
     if a.announce_checksum:
         value = None if a.announce_checksum == "sum" else int(a.announce_checksum, 0)
@@ -161,6 +179,8 @@ def main(argv=None) -> int:
                    help="replace the step 3 announce checksum ('sum' = plain header sum); the synth ignores it")
     p.add_argument("--entry", help="C28x entry point (_c_int00) for --main; defaults to the stock value")
     p.add_argument("--panel", help="flat ARM (panel) image; steps 3 and 4 are rebuilt if it differs from stock")
+    p.add_argument("--panel-patch", action="append",
+                   help="panel edits (JSON, e.g. patches/pgm_sources/panel_edits.json) applied to the stock panel image")
     p.add_argument("--name", help="file name stem (default s37-<version>-<patches>); files are <stem>-<step>.syx")
     p.add_argument("-o", "--out", required=True)
     p.set_defaults(func=cmd_build)
