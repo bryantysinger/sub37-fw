@@ -333,3 +333,16 @@ a separate region) is open, and it matters for brick risk.
   (x+1)/2 when the flag is set and x otherwise, so a bipolar source without
   the flag leaves the LED dark for its negative half. The flag does not
   change the modulation itself.
+- **PWM outputs, mapped on hardware 2026-12-07 with `patches/diag_pwm`.**
+  The C28x drives 14 output objects on ePWM1-8 (bound in `fn_3da9d5`,
+  updated through `fn_3e9052` into the float table at 0x1500) plus a
+  separate value at 0x1520. By blink code (entry n blinks n+1 times), with
+  a held note and an ordinary patch: entry 1 is the MOD 1 rate LED and
+  0x1520 the MOD 2 rate LED; entry 9 is MULTIDRIVE (also traced from the
+  DRIVE parameter, `fn_3d8a03`); entry 11 switches in a lower octave (SUB
+  OSC level); entries 0, 2, 3, 4, 6, 7, 10, 13 and 14 gate or change the
+  audio (mixer and VCA-type levels, not yet told apart); entries 5, 8 and
+  12 had no audible effect in that patch. No entry reaches the arpeggiator
+  RATE LED, so that LED (and its brightness bug) belongs to the panel
+  processor. The MOD 2 LED reaches its PWM without the LED-object path the
+  MOD 1 LED uses, a candidate for the old "MOD 2 LED is choppy" reports.
