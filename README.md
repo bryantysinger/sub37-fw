@@ -35,9 +35,26 @@ and S&H shapes; the triangle is left alone. The amount is a fraction of the
 LFO period (none at the bottom of the knob, a time constant of half a period
 at the top), so the shape stays the same when you change the rate. Like an
 analog lag, heavy settings also reduce the depth: at full, a square keeps
-about 46% of its swing. The slew is not saved in presets and is off after
-power-up. Checked on the synth with `measure.lfoslew` (fitted time constant
-within 1% of the design at every rate and shape).
+about 46% of its swing. The slew is saved with each preset, and it can be set
+over MIDI as NRPN 434 (MOD 1) and 454 (MOD 2), two parameters the manual
+lists as reserved. Moog's factory presets and the Init preset hold 0 there,
+so they load without slew. Checked on the synth with `measure.lfoslew`
+(fitted time constant within 1% of the design at every rate and shape) and
+`measure.presetslew` (stored values read back from presets).
+
+A third mod, `pgm_sources`, adds three programmable mod sources to the MOD 1
+and MOD 2 EDIT menus (PGM SRC, after KB TRACK), for a bus with SOURCE set to
+F.EG/PGM:
+
+- `SHFTRG 8` and `SHFTRG16`: a loop of 8 or 16 random values in which each
+  step has a 1-in-8 chance of being replaced as it plays, modelled on Music
+  Thing Modular's Turing Machine (a shift-register random looping sequencer).
+- `RND.WALK`: a random walk; each step moves up to a quarter of the range.
+
+All three step once per cycle of the bus's RATE (or clock division with SYNC
+on), output -1 to +1, take that bus's slew, and are saved with presets. A
+preset that uses them loads as FILT EG on stock firmware. This mod also
+changes the panel image (the menu names), so it needs all four update steps.
 
 > **Disclaimer.** This is an unofficial modification, not made or endorsed by
 > Moog Music. Flashing modified firmware is at your own risk. Moog's normal
@@ -199,8 +216,27 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   ```
 
   It hooks the LFO tick's call to the waveform generator and the four
-  RATE knob calls (rate and SYNC division, per bus), and keeps its two
-  settings in otherwise unused RAM (docs/notes.md).
+  RATE knob calls (rate and SYNC division, per bus), and stores its two
+  settings in the reserved preset parameters 34 and 54 (docs/notes.md).
+  `build.py --ram` builds the earlier variant (`lfo_slew_ram.json`) that
+  keeps them in RAM instead: global, not saved, off at power-up.
+- `pgm_sources` (1.2.0): the three PGM sources described above. Needs
+  `hexscan` and `lfo_slew`, plus a panel edit applied with `--panel-patch`:
+
+  ```
+  sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
+      --patch patches/hexscan/hexscan.json \
+      --patch patches/knob_latch/knob_latch.json \
+      --patch patches/lfo_slew/lfo_slew.json \
+      --patch patches/pgm_sources/pgm_sources.json \
+      --panel-patch patches/pgm_sources/panel_edits.json -o out
+  ```
+
+  The panel image grows by 146 bytes (the longer option list is written
+  after its end); that size has been flashed and works.
+- `diag_pwm` (1.2.0): a diagnostic, not for everyday use. KNOB SHIFT + GLIDE
+  TIME picks one of the main processor's PWM outputs and blinks it with a
+  count code, which is how the output map in docs/notes.md was made.
 - `wave_latch` (1.2.0): the first version, WAVE knobs only, six shapes
   without the sharktooth. Kept for reference.
 
@@ -240,6 +276,11 @@ On Python 3.14, `python-rtmidi` may need building without JACK:
   fits the slew from the shape of each cycle; stops three times for you to
   set the slew from the panel. The pitch-over-time tools are in
   `measure/pitchtrack.py` for other modulation tests.
+- `python -m sub37fw.measure.presetslew --presets 1-144 --out runs/presetslew`:
+  reads the slew stored in each preset (MOD 2 by default) by loading it with
+  a program change, overriding only what the measurement needs, and fitting
+  the result. Needs MIDI program change receive on. Presets whose own
+  routing hides the test square are reported as unreadable.
 
 Most scripts have `--simulate` to run against a synthetic synth. Results
 from the author's unit are in `measurements/`.

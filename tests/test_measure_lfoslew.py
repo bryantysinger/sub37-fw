@@ -58,3 +58,15 @@ def test_sh_fit_and_step_period():
     assert got == pytest.approx(s, rel=0.05) and r2 > 0.95
     steps = np.array([k * T + 0.31 for k in range(13) if k % 4 != 2])
     assert pt.step_period(steps) == pytest.approx(T, rel=1e-3)
+
+
+def test_preset_scan_fit_ignores_depth_changes():
+    from sub37fw.measure.presetslew import fit_with_gain, knob_for
+    T = 0.6
+    N = L.TICK_HZ * T
+    ref = square()
+    for s, gain in ((0.0, 0.7), (0.2, 1.3)):
+        m = np.roll(pt.lag_cycle(ref, N, L.a_of(s)(N)) if s else ref, 11) * gain
+        got, rms, g = fit_with_gain(ref, m, T)
+        assert got == pytest.approx(s, abs=0.01) and g == pytest.approx(gain, rel=0.02)
+    assert knob_for(0.5) == 16383 and knob_for(0.0) == 0

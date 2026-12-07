@@ -174,3 +174,48 @@ def test_sync_on_division_call_uses_the_raw_knob(lib, index, lfo):
     r.knob(index, 5, shift=True)
     r.set_lfo(r.gens[lfo], code=5, ticks_per_cycle=200)
     assert set(r.run(r.gens[lfo], 400)) == {0.0, 1.0}
+
+
+# ---- variant with the slew in the reserved preset parameters (--preset) ----
+
+PRESET_HARNESS = HARNESS.replace("unsigned char state_mem[64];", """unsigned char state_mem[64];
+unsigned int preset_params[64];
+#define SLEW_IN_PRESET 1
+#define PARAM_VALUE(i) (preset_params[i])""")
+
+
+@pytest.fixture(scope="module")
+def plib(tmp_path_factory):
+    cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+    if not cc:
+        pytest.skip("no C compiler")
+    d = tmp_path_factory.mktemp("slewp")
+    (d / "harness.h").write_text(PRESET_HARNESS)
+    so = d / "slewp.so"
+    subprocess.run([cc, "-shared", "-fPIC", "-O1", "-include", str(d / "harness.h"), str(SRC),
+                    "-o", str(so)], check=True)
+    lib = ctypes.CDLL(str(so))
+    lib.lfo_slew_tick.restype = ctypes.c_float
+    return lib
+
+
+def test_preset_variant_knob_writes_the_reserved_parameter(plib):
+    r = Rig(plib)
+    r.knob(MOD2_RATE, 9000, shift=True)
+    assert r.setter == (1, 54, 9000)
+    r.obj[KNOB_RAW[MOD1_SYNC]] = 12000
+    r.knob(MOD1_SYNC, 3, shift=True)
+    assert r.setter == (2, 34, 12000)
+    r.knob(MOD1_RATE, 500, shift=False)
+    assert r.setter == (3, MOD1_RATE, 500)
+
+
+def test_preset_variant_slew_follows_the_parameter(plib):
+    r = Rig(plib)
+    params = (ctypes.c_uint * 64).in_dll(plib, "preset_params")
+    params[34], params[54] = 0, 16383
+    assert set(r.run(r.gens[0], 400)) == {0.0, 1.0}
+    assert max(r.run(r.gens[1], 400)) < 0.999
+    params[54] = 0                                    # e.g. a preset with no slew loaded
+    r.set_lfo(r.gens[1], code=5, ticks_per_cycle=200)
+    assert set(r.run(r.gens[1], 400)) == {0.0, 1.0}

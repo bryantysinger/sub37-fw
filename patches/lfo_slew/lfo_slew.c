@@ -6,8 +6,15 @@
  * The slew is a one-pole lag on the LFO output whose time constant is a
  * fraction of the LFO period (0 up to 0.5), so the shape of the result is
  * the same at every rate. It applies to square, saw, ramp and S&H; the
- * triangle passes through. Slew is not stored in presets and starts at 0
- * (stock) after power-up.
+ * triangle passes through.
+ *
+ * Storage (build.py, default): the amounts are the reserved preset
+ * parameters 34 and 54 (NRPN 434 / 454, "reserved" in the manual), so they
+ * are saved and recalled with presets and settable over MIDI. Verified on
+ * hardware 2026-12-07: save, recall and power cycle; every readable factory
+ * preset and the Init preset hold 0 there (measure.presetslew). Built with
+ * --ram (no SLEW_IN_PRESET), the amounts live in RAM: global, not saved,
+ * 0 after power-up.
  *
  * Two entry points:
  *
@@ -55,6 +62,12 @@
 #ifndef STATE_ADDR
 #define STATE_ADDR 0x13FF0UL
 #endif
+#ifndef PARAM_TABLE
+#define PARAM_TABLE 0x11440UL               /* 10 words per parameter */
+#endif
+#define IDX_SLEW1       34u                 /* NRPN 434, "reserved" in the manual */
+#define IDX_SLEW2       54u                 /* NRPN 454 */
+
 struct slew_state {
     U32 magic;
     float s[2];                         /* time constant / period, per LFO */
@@ -74,6 +87,45 @@ static float recip(float d)
 extern void fn_3daf8f(unsigned int index, unsigned int value, void *obj);
 extern float fn_3e7e13(void *gen);
 
+#ifdef SLEW_IN_PRESET
+/* Variant: the slew amounts live in the two reserved preset parameters, so
+ * they are stored with presets and reachable as NRPN 434 / 454. The knob
+ * sets them through the stock setter; the tick reads them every time and
+ * refreshes the RAM copy that pgm_sources reads. */
+static float curve(unsigned int value)
+{
+    float u;
+
+    if (value < KNOB_OFF)
+        return 0.0f;
+    if (value > 16383u)
+        value = 16383u;
+    u = (float)(value - KNOB_OFF) * (1.0f / (16383.0f - KNOB_OFF));
+    return SLEW_MAX * u * u;
+}
+
+#ifndef PARAM_VALUE
+#define PARAM_VALUE(idx) param_value(idx)
+static unsigned int param_value(unsigned int idx)
+{
+    volatile U16 *e = (volatile U16 *)(PARAM_TABLE + 10UL * idx);
+    return *(volatile U16 *)(*(volatile U32 *)(e + 4));
+}
+#endif
+
+void lfo_slew_knob(unsigned int index, unsigned int value, void *obj)
+{
+    unsigned int lfo = (index == IDX_MOD1_RATE || index == IDX_MOD1_SYNC) ? 0u : 1u;
+
+    if (((volatile U16 *)obj)[OFS_KNOB_SHIFT] == 0u) {
+        fn_3daf8f(index, value, obj);
+        return;
+    }
+    if (index == IDX_MOD1_SYNC || index == IDX_MOD2_SYNC)
+        value = ((volatile U16 *)obj)[lfo ? OFS_MOD2_KNOB : OFS_MOD1_KNOB];
+    fn_3daf8f(lfo ? IDX_SLEW2 : IDX_SLEW1, value, obj);
+}
+#else
 void lfo_slew_knob(unsigned int index, unsigned int value, void *obj)
 {
     float u;
@@ -100,11 +152,16 @@ void lfo_slew_knob(unsigned int index, unsigned int value, void *obj)
     }
     STATE.s[lfo] = SLEW_MAX * u * u;
 }
+#endif
 
 float lfo_slew_tick(U16 *gen)
 {
     float x = fn_3e7e13(gen), s, inc, d, y;
 
+#ifdef SLEW_IN_PRESET
+    STATE.s[IS_MOD1(gen) ? 0 : 1] = curve(PARAM_VALUE(IS_MOD1(gen) ? IDX_SLEW1 : IDX_SLEW2));
+    STATE.magic = MAGIC;
+#endif
     if (STATE.magic != MAGIC || gen[2] == CODE_TRIANGLE)
         return x;
     s = STATE.s[IS_MOD1(gen) ? 0 : 1];

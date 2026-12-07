@@ -1,6 +1,11 @@
 """Compile the LFO slew patch with TI's C2000 compiler and write lfo_slew.json.
 
-Usage:  TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z python build.py
+Usage:  TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z python build.py [--ram]
+
+The default build keeps the slew amounts in the reserved preset parameters
+34 and 54 (NRPN 434 / 454), so they are saved with presets and settable over
+MIDI. --ram builds the earlier variant that keeps them in RAM only (global,
+not saved, 0 at power-up) and writes lfo_slew_ram.json.
 
 Needs hexscan in the same build: the code sits in flash that hexscan frees.
 """
@@ -44,11 +49,13 @@ def run(cmd: list[str]) -> None:
 
 
 def main() -> int:
+    preset = "--ram" not in sys.argv[1:]
+    out_name = NAME + ("" if preset else "_ram")
     cgt = os.environ.get("TI_CGT_C2000")
     if not cgt:
         sys.exit("set TI_CGT_C2000 to the TI C2000 code generation tools directory")
     cgt = Path(cgt)
-    run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--abi=eabi",
+    run([str(cgt / "bin/cl2000"), "-v28", *(["-DSLEW_IN_PRESET"] if preset else []), "--float_support=fpu32", "-O2", "--abi=eabi",
          f"-I{cgt / 'include'}", f"{NAME}.c", "-z", f"{NAME}.cmd", "--entry_point=lfo_slew_tick",
          "--rom_model", "--disable_auto_rts", "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
 
@@ -70,16 +77,19 @@ def main() -> int:
     words = [mem[a] for a in range(lo, hi + 1)]
 
     spec = {
-        "name": NAME,
-        "short": "slew",
+        "name": out_name,
+        "short": "slew" if preset else "slewr",
         "description": "With KNOB SHIFT on, MOD 1/2 RATE set a slew (lag) on that LFO's square, saw, ramp "
-                       "and S&H, as a fraction of the LFO period; not saved in presets",
+                       "and S&H, as a fraction of the LFO period; saved with presets as NRPN 434/454",
         "base_version": BASE_VERSION,
         "blocks": [{"addr": f"{lo:#x}", "words": hexwords(words), "expect": "reclaimed:sscanf"}],
         "hooks": [{"label": label, "addr": f"{site:#x}", "old": hexwords(lcr(old)),
                    "new": hexwords(lcr(sym(entry)))} for label, site, old, entry in HOOKS],
     }
-    out = HERE / f"{NAME}.json"
+    if not preset:
+        spec["description"] = ("lfo_slew with the slew amounts in RAM only: global, not saved in presets, "
+                               "0 at power-up")
+    out = HERE / f"{out_name}.json"
     out.write_text(json.dumps(spec, indent=2) + "\n")
     print(f"{out.name}: {len(words)} words at {lo:#x}-{hi:#x}, "
           f"knob {sym('lfo_slew_knob'):#x}, tick {sym('lfo_slew_tick'):#x}")

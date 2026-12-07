@@ -346,3 +346,20 @@ a separate region) is open, and it matters for brick risk.
   RATE LED, so that LED (and its brightness bug) belongs to the panel
   processor. The MOD 2 LED reaches its PWM without the LED-object path the
   MOD 1 LED uses, a candidate for the old "MOD 2 LED is choppy" reports.
+- **Presets and the reserved parameters.** Each parameter's table entry
+  points (words 6-7) into a stored-preset copy at 0xA5C0, a fixed 0x2473
+  below its current value; NRPN 434 and 454, "reserved" in the manual, are
+  full 14-bit entries with slots there (0xA65E, 0xA663) and a do-nothing
+  callback, and no code reads them by address. The preset dump (the 1.2.0
+  step 3 "Init Preset" block, 244 words) is a packed encoding, not a copy
+  of that struct: the name two characters per word, small parameters as
+  bit fields, 14-bit ones one per word. Whether the two reserved slots are
+  in it is not yet known; `lfo_slew --preset` tests it on hardware.
+- **Reserved preset parameters confirmed (2026-12-07).** With `lfo_slew`
+  storing slew in parameters 34 / 54, a preset saved with slew recalls it,
+  also after a power cycle. `measure.presetslew` over all 256 presets read
+  MOD 2's slot (NRPN 454) as 0 for every readable factory preset (104 of 1-144;
+  40 have routing the test cannot see through) and for every Init slot, and
+  found exactly the one user preset saved with slew (bank 10, preset 1,
+  s = 0.089). Messages sent back to back after a program change were
+  sometimes dropped; the script spaces them 4 ms apart.

@@ -88,9 +88,12 @@ class Hardware:
         self.dev = idx[0]
         self.audio_desc = devs[self.dev]["name"]
         self.channel, self.sr = channel, sr
+        self.gap = 0.0                  # seconds to wait after each message
 
     def send(self, msg):
         self.port.send(msg)
+        if self.gap:
+            time.sleep(self.gap)
 
     def record(self, n):
         x = self.sd.rec(n, samplerate=self.sr, channels=1, mapping=[self.channel],

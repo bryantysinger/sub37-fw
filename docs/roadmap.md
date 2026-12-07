@@ -11,11 +11,16 @@ later Moog releases), and from the project's Discord.
 | Mod | Request it answers | Status |
 |---|---|---|
 | `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
-| `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0 |
+| `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0; saved with presets (NRPN 434/454) in v0.3.0 |
+| `pgm_sources` | new mod sources: SHFTRG 8, SHFTRG16, RND.WALK | on hardware, saved with presets, v0.3.0 |
+| `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
 
 ## Small, in traced code (next candidates)
 
+- **Arp RATE LED ignores the editor's LED brightness.** Not a main-processor
+  PWM output (`diag_pwm` map), so it is driven by the panel processor; the
+  brightness setting is the global at 0xAC3E (0-255). Trace on the panel.
 - **Arp RATE LED keeps blinking when the arp/sequencer is off.** Moog-confirmed
   bug, requested since 1.0.2. Untraced; start from the LED driver.
 - **LFO fade-in (delay/attack) and one-shot LFO.** Repeated forum requests.
@@ -23,9 +28,11 @@ later Moog releases), and from the project's Discord.
   0x3EAB79. One-shot: the generator only resets its phase at the wrap when
   the flag at generator +0x10 is zero; untested whether setting it holds the
   LFO at the end of a cycle. `measure.lfoslew`'s machinery tests either.
-- **Triplet (and other) sync divisions for the LFOs.** SYNC maps the RATE knob
-  through `fn_3e4d0e` and the table at 0x3EF890 to parameter 0x1B / 0x34.
-  Check whether the arp uses the same table, and what the display shows.
+- **Triplet sync divisions from the knob.** SYNC maps the RATE knob through
+  `fn_3e4d0e` and the table at 0x3EF890, which repeats some divisions and
+  skips the whole, 1/2, 1/4, 1/8, 1/16 and 1/32 triplets (reachable only over
+  MIDI). The arp uses the same table (0x3DB986). A table edit would give the
+  knob all 21 divisions.
 - **Slower LFO range / quick access to the slowest rate.** The rate becomes a
   phase increment against a 100,000,000 phase span at 13.33 kHz.
 - **LFO reset on legato notes without retriggering the amp EG** (forum).
@@ -72,5 +79,7 @@ free flash in the panel image.
 
 ## Tests still open
 
+- Moog's editor with presets that use the new PGM sources or slew (does it
+  show or overwrite values it does not know?).
 - Panel recovery: re-sending stock steps 3 and 4 after a broken panel image.
 - `lfo_slew` with the synth following external MIDI clock.
