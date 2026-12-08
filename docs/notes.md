@@ -374,7 +374,8 @@ a separate region) is open, and it matters for brick risk.
   431-433) and 56, 57, 58, 59 (456-459), plus 75 and 78; smaller-range ones:
   14, 39, 64, 73, 74, 76, 77. A DP-tracking scan of the C28x code finds no
   direct reads of their current values (as for 34 and 54). That they are
-  stored in presets is shown only for 34 and 54 so far.
+  stored in presets is shown for 34 and 54 (slew) and 33 and 58 (SHFTRG
+  length), and the panel menu edits 33 and 58 and shows their values.
 - **Panel menu structure (2026-12-07).** A menu page is a 12-byte descriptor
   (template string, two counts packed as 0xNNNNMMMM, record list), e.g.
   MOD 1 EDIT at 0xBBD0: template 0xA7DC ("\iMOD BUS 1" and one line per
@@ -393,7 +394,7 @@ a separate region) is open, and it matters for brick risk.
   value >> 7. It then posts (parameter, value) through `fn_77d6`. So a new
   row with a `_*` option list needs only data: strings, two items, a
   relocated record list and a new template.
-- **SHFTRG length row (2026-12-07, built, not yet on hardware).**
+- **SHFTRG length row (2026-12-07, on hardware).**
   `pgm_sources` now has SHFTRG (13) and RND.WALK (14); the loop length is
   parameter 33 (MOD 1) or 58 (MOD 2), edited from a `SHFT LEN` row on line
   6 of each MOD EDIT page. The menu sends the option index 0-30; values
@@ -401,4 +402,7 @@ a separate region) is open, and it matters for brick risk.
   0x13E00 (148 words, magic "PGM2"); `diag_pwm` moved to 0x3E43A0 to stay
   clear of the larger code. The panel startup copies its init table up to
   0xF238, the stock image's end, so data appended after it is not touched.
-
+  On the unit: the row draws on both pages, the cursor moves through it, the
+  value survives leaving the page, and presets save and restore it. Stored
+  0 means length 2 (Init and older presets); moving 8 to the front of the
+  list was rejected to keep the numbers in order.

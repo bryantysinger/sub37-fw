@@ -12,7 +12,7 @@ later Moog releases), and from the project's Discord.
 |---|---|---|
 | `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
 | `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0; saved with presets (NRPN 434/454) in v0.3.0 |
-| `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK | on hardware, saved with presets, v0.3.0; length row in testing |
+| `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK | on hardware, saved with presets, v0.3.0; length row on hardware |
 | `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
 
@@ -41,7 +41,16 @@ later Moog releases), and from the project's Discord.
   document it; the forum asked for randomize "reachable from the Init
   button", with a degree setting.
 
-- **Mutation probability for SHFTRG** (fixed at 1/8): a KNOB SHIFT knob.
+- **Mutation probability for SHFTRG** (fixed at 1/8 per step visit, at any
+  length): a per-bus setting, 0 locking the loop. Performance idea: the mod
+  wheel as a source for it (wheel down = locked, up = every step new, with a
+  curve favouring low values). First step: trace where the main processor
+  keeps the wheel position and how the MOD CONTROL pages route it.
+- **Turing Machine-style SHFTRG** (an option): a bit register with the length
+  as the feedback point and an 8-bit window as the output, so successive
+  values are correlated and a mutation is a bit flip.
+- **SHFT LEN default of 8 for new presets:** set it in the firmware's Init
+  preset values (needs finding them). Older presets would still read 2.
 
 ## Display (needs the main-to-panel link)
 
