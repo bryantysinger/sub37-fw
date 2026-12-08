@@ -46,7 +46,7 @@ so they load without slew. Checked on the synth with `measure.lfoslew`
 (fitted time constant within 1% of the design at every rate and shape) and
 `measure.presetslew` (stored values read back from presets).
 
-A third mod, `pgm_sources`, adds two programmable mod sources to the MOD 1
+A third mod, `pgm_sources`, adds three programmable mod sources to the MOD 1
 and MOD 2 EDIT menus (PGM SRC, after KB TRACK), for a bus with SOURCE set to
 F.EG/PGM:
 
@@ -57,8 +57,18 @@ F.EG/PGM:
   the preset (also NRPN 433 for MOD 1 and 458 for MOD 2). Shortening the
   loop keeps the steps past its end, so lengthening it brings them back.
 - `RND.WALK`: a random walk; each step moves up to a quarter of the range.
+- `PING`: a vactrol-style strike on every note, for low-pass-gate sounds.
+  It rises in about a millisecond by the note's velocity (added to what is
+  left of the last strike, so fast notes build up), then falls fast and
+  tails off slowly; harder notes ring longer. The bus's RATE sets the decay:
+  one LFO cycle takes it from full down to a tenth, so the slow end of RATE
+  gives seconds and the fast end milliseconds, and SYNC ties it to tempo.
+  Output 0 to 1. Slew softens the strike. On the synth it shapes the filter
+  well (FILTER AMT); VCA LEVEL as a destination is too shallow to close the
+  amplifier, so for now set the amp EG to attack 0, sustain 0 and a decay
+  near PING's. Driving the VCA from PING directly is on the roadmap.
 
-Both step once per cycle of the bus's RATE (or clock division with SYNC
+SHFTRG and RND.WALK step once per cycle of the bus's RATE (or clock division with SYNC
 on), output -1 to +1, take that bus's slew, and are saved with presets.
 With the bus's KB RESET on, a new note restarts them as it restarts the
 LFO: SHFTRG plays from the first step of its loop, RND.WALK takes a step. A

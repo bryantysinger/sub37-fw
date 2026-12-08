@@ -112,9 +112,9 @@ def test_length_from_menu_index_or_midi_value(lib, value, length):
     assert np.mean(out[length:] == out[:-length]) >= 0.8
 
 
-# Host layout of struct pgm_state: magic, seed, reset[2], then bus[0]
-# (step[32], out, y, phase, pos, primed).
-RESET, BUS0, BUS_SIZE, POS = 8, 12, 144, 140
+# Host layout of struct pgm_state: magic, seed, reset[2], ping[2], then
+# bus[0] (step[32], out, y, phase, pos, primed, ping_target, ping_rise).
+RESET, PING, BUS0, BUS_SIZE, POS = 8, 12, 16, 152, 140
 
 
 def _state(lib):
@@ -277,7 +277,7 @@ def test_panel_edits_on_the_real_image():
         pytest.skip("no extracted panel image")
     img = stock.read_bytes()
     out = panelpatch.apply(img, spec)
-    assert panelpatch.option_count(out, 0xB588) == 15
+    assert panelpatch.option_count(out, 0xB588) == 16
     for page, prm, bus in ((0xBBD0, 33, "1"), (0xBBE8, 58, "2")):
         tmpl, counts, recs = struct.unpack_from("<3I", out, page)
         assert counts == 0x60006
@@ -286,3 +286,55 @@ def test_panel_edits_on_the_real_image():
         params = [struct.unpack_from("<5I", out, recs + 20 * k)[2] for k in range(6)]
         assert params[4:] == [prm, 0xFFFF]
     assert len(out) - len(img) < 1024
+
+
+def _ping(s, lib, bus=0, velocity=1.0):
+    s.run(bus, 15, 1)                                     # state initialised, as on the synth
+    base = _state(lib)
+    ctypes.c_float.from_address(ctypes.addressof(s.obj) + 2 * 0xA6E).value = velocity
+    ctypes.c_uint16.from_address(base + PING + 2 * bus).value = 1
+
+
+def test_ping_strikes_then_decays_to_a_tenth_in_one_period(lib):
+    s = Synth(lib, ticks_per_cycle=2000)
+    assert max(s.run(0, 15, 100)) == 0.0                 # silent until a note
+    _ping(s, lib)
+    out = s.run(0, 15, 100)
+    assert out[0] > 0.05 and max(out) == pytest.approx(1.0, abs=0.003)
+    peak = out.index(max(out))
+    assert 40 <= peak <= 100                              # a few ms of rise
+    out = s.run(0, 15, 2000 - (100 - peak))
+    assert out[-1] == pytest.approx(0.1, rel=0.05)        # one RATE period
+    assert all(b <= a for a, b in zip(out, out[1:]))
+    half = next(i for i, v in enumerate(out) if v < 0.5)
+    tenth = len(out)
+    assert half < tenth / 5                               # fast, then a long tail
+
+
+def test_ping_is_unipolar_and_flags_the_led(lib):
+    s = Synth(lib, ticks_per_cycle=500)
+    _ping(s, lib, bus=1, velocity=0.7)
+    out = s.run(1, 15, 3000)
+    assert min(out) >= 0.0 and max(out) <= 1.0
+    assert s.obj[0x546 + 1] == 0
+
+
+def test_harder_strikes_ring_longer(lib):
+    times = {}
+    for v in (0.3, 1.0):
+        s = Synth(lib, ticks_per_cycle=1000)
+        _ping(s, lib, velocity=v)
+        out = s.run(0, 15, 5000)
+        times[v] = next(i for i, x in enumerate(out) if i > 100 and x < 0.05)
+    assert times[1.0] > times[0.3]
+
+
+def test_restrike_adds_to_what_is_left(lib):
+    s = Synth(lib, ticks_per_cycle=1000)
+    _ping(s, lib, velocity=0.5)
+    left = s.run(0, 15, 400)[-1]
+    _ping(s, lib, velocity=0.5)
+    peak = max(s.run(0, 15, 100))
+    assert peak == pytest.approx(left + 0.5 * (1 - left), abs=0.003)
+    assert peak > 0.5
+

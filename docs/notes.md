@@ -417,3 +417,24 @@ a separate region) is open, and it matters for brick risk.
   helpers: `fn_3e7d72` sets the phase to a fraction of the period,
   `fn_3e7e10` sets it raw, `fn_3e7db6` sets the period and rescales the
   phase (why rate changes rewrite it).
+- **Note-on handler and PING (2026-12-07).** `fn_3d9d30` (XAR4 = synth
+  object) handles a note: unless +0xA90 is set, it stores the note number
+  as a float at +0x530 and the velocity, scaled by 1/127, at +0xA6E (on the
+  path where AR5 = 0), updates the filter and amp EGs (`fn_3e5b14` with
+  +0x6C6 and +0x758), does the KB RESET calls, and on every path calls the
+  VARIANCE routine `fn_3d9d0b` at 0x3D9DF8. `pgm_sources` takes that call
+  (`pgm_note`) to strike PING on both buses (0x13E06/0x13E07), then
+  continues into `fn_3d9d0b`. Each mod bus has a third destination knob
+  (MOD n AMT) with a DEST button: OSC 1 WAVE, OSC 2 WAVE, both, VCA LEVEL,
+  NOISE LEVEL, the other LFO's RATE, and EG TIME/PGM; the panel's 87-entry
+  destination list (table 0xD858, names at 0xC648) is only the EG TIME/PGM
+  position's choices.
+- **VCA LEVEL modulation (2026-12-07, on hardware).** With PING on a bus
+  and DEST on VCA LEVEL: amp EG sustain 0 gives only the EG's click (the
+  modulation cannot open a closed VCA); fully open, positive modulation has
+  no effect (already at full) and full negative modulation dips the level
+  only a little at full velocity. So it scales the EG's level within a
+  limited range. The DEST pointer `fn_3d8dd9` returns 40-word modulation
+  target objects (0x11620 + 0x28 k: DEST 2 -> 0x11760, 4 -> 0x11788,
+  5 -> 0x11800; 0 picks 0x11620/0x11648 by OSC; 1 and 3 return 0 and are
+  handled elsewhere, VCA LEVEL likely one of them).

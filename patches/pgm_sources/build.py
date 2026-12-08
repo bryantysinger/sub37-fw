@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 NAME = "pgm_sources"
 BASE_VERSION = "1.2.0"
 STOCK_TABLE = 0x3EFAB4
-NAMES = ["  SHFTRG", "RND.WALK"]                       # values 13, 14
+NAMES = ["  SHFTRG", "RND.WALK", "    PING"]           # values 13, 14, 15
 STOCK_COUNT = 13
 RANGE_WORDS = {"MOD 1 PGM SRC range": 0x3EE84B, "MOD 2 PGM SRC range": 0x3EE945}
 
@@ -46,6 +46,8 @@ def hexwords(ws):
 # Note-on calls to the LFO reset (fn_3eab81) made when KB RESET is on.
 STOCK_RESET = 0x3EAB81
 KB_RESET_CALLS = [("MOD 1", 0x3D9DE0, "pgm_kbr1"), ("MOD 2", 0x3D9DF2, "pgm_kbr2")]
+# Note-on handler's call to the VARIANCE routine, on every note (PING).
+NOTE_CALL, STOCK_VARIANCE = 0x3D9DF8, 0x3D9D0B
 
 
 def lcr(addr: int) -> list[int]:
@@ -59,7 +61,7 @@ def main() -> int:
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--abi=eabi",
          f"-I{cgt / 'include'}", f"{NAME}.c", f"{NAME}_stubs.asm", "-z", f"{NAME}.cmd",
-         "--entry_point=pgm_source", "--retain=pgm_table", "--retain=pgm_kbr1", "--retain=pgm_kbr2", "--rom_model", "--disable_auto_rts",
+         "--entry_point=pgm_source", "--retain=pgm_table", "--retain=pgm_kbr1", "--retain=pgm_kbr2", "--retain=pgm_note", "--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -96,7 +98,9 @@ def main() -> int:
          for k, a in RANGE_WORDS.items()] + [
         {"label": f"KB RESET note-on call, {bus}", "addr": f"{site:#x}",
          "old": hexwords(lcr(STOCK_RESET)), "new": hexwords(lcr(sym(stub)))}
-        for bus, site, stub in KB_RESET_CALLS]
+        for bus, site, stub in KB_RESET_CALLS] + [
+        {"label": "note-on call to VARIANCE (PING strike)", "addr": f"{NOTE_CALL:#x}",
+         "old": hexwords(lcr(STOCK_VARIANCE)), "new": hexwords(lcr(sym("pgm_note")))}]
     spec = {
         "name": NAME,
         "short": "pgm",

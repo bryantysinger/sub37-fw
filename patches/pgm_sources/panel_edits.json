@@ -5,7 +5,8 @@
     "stock_addr": "0x9e34",
     "append": [
       "  SHFTRG",
-      "RND.WALK"
+      "RND.WALK",
+      "    PING"
     ]
   },
   "pointers": [

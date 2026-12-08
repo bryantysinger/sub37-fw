@@ -41,6 +41,11 @@ later Moog releases), and from the project's Discord.
   document it; the forum asked for randomize "reachable from the Init
   button", with a degree setting.
 
+- **PING drives the VCA directly:** trace where the VCA control value is
+  built from the amp EG (and which output carries it), then let PING set
+  the amplitude in place of the EG, for a true low-pass gate (no sustain,
+  same curve and memory as the filter). VCA LEVEL modulation is too
+  shallow (docs/notes.md).
 - **Mutation probability for SHFTRG** (fixed at 1/8 per step visit, at any
   length): a per-bus setting, 0 locking the loop. Performance idea: the mod
   wheel as a source for it (wheel down = locked, up = every step new, with a
