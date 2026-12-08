@@ -46,16 +46,19 @@ so they load without slew. Checked on the synth with `measure.lfoslew`
 (fitted time constant within 1% of the design at every rate and shape) and
 `measure.presetslew` (stored values read back from presets).
 
-A third mod, `pgm_sources`, adds three programmable mod sources to the MOD 1
+A third mod, `pgm_sources`, adds two programmable mod sources to the MOD 1
 and MOD 2 EDIT menus (PGM SRC, after KB TRACK), for a bus with SOURCE set to
 F.EG/PGM:
 
-- `SHFTRG 8` and `SHFTRG16`: a loop of 8 or 16 random values in which each
-  step has a 1-in-8 chance of being replaced as it plays, modelled on Music
-  Thing Modular's Turing Machine (a shift-register random looping sequencer).
+- `SHFTRG`: a loop of random values in which each step has a 1-in-8 chance
+  of being replaced as it plays, modelled on Music Thing Modular's Turing
+  Machine (a shift-register random looping sequencer). Its length, 2 to 32
+  steps, is the new `SHFT LEN` row of the same menu, per bus and saved with
+  the preset (also NRPN 433 for MOD 1 and 458 for MOD 2). Shortening the
+  loop keeps the steps past its end, so lengthening it brings them back.
 - `RND.WALK`: a random walk; each step moves up to a quarter of the range.
 
-All three step once per cycle of the bus's RATE (or clock division with SYNC
+Both step once per cycle of the bus's RATE (or clock division with SYNC
 on), output -1 to +1, take that bus's slew, and are saved with presets. A
 preset that uses them loads as FILT EG on stock firmware. This mod also
 changes the panel image (the menu names), so it needs all four update steps.
@@ -236,8 +239,10 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
       --panel-patch patches/pgm_sources/panel_edits.json -o out
   ```
 
-  The panel image grows by 146 bytes (the longer option list is written
-  after its end); that size has been flashed and works.
+  The panel image grows by 744 bytes: the longer option list, and for each
+  MOD EDIT page a new template, the `SHFT LEN` row and a longer record list,
+  all written after the image's end with the page descriptors repointed
+  (`sub37fw.panelpatch`, `menu_rows`).
 - `diag_pwm` (1.2.0): a diagnostic, not for everyday use. KNOB SHIFT + GLIDE
   TIME picks one of the main processor's PWM outputs and blinks it with a
   count code, which is how the output map in docs/notes.md was made.

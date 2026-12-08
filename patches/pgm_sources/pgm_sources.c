@@ -2,16 +2,20 @@
  * New programmable mod sources (MOD n EDIT > PGM SRC) for the Subsequent 37,
  * firmware 1.2.0. Stock has 13 (FILT EG ... KB TRACK, values 0-12); this adds
  *
- *   13  SHFTRG 8   8-step loop of random values; each step is replaced
- *                  by a new random value with probability 1/8 as it plays
- *   14  SHFTRG16   the same with 16 steps
- *   15  RND.WALK   each step moves a random amount, up to 1/4 of the full
+ *   13  SHFTRG     loop of 2-32 random values; each step is replaced by a
+ *                  new random value with probability 1/8 as it plays
+ *   14  RND.WALK   each step moves a random amount, up to 1/4 of the full
  *                  range, from the last one (reflected at the ends)
  *
- * The first two are modelled on Music Thing Modular's Turing Machine, a
- * shift-register random looping sequencer; hence the names.
+ * SHFTRG is modelled on Music Thing Modular's Turing Machine, a shift-
+ * register random looping sequencer. Its length is a per-bus preset
+ * parameter in reserved slots 33 (MOD 1) and 58 (MOD 2), set from the
+ * SHFT LEN row of the MOD n EDIT menu (panel_edits.json). The menu sends
+ * the option index 0-30 (lengths 2-32); MIDI NRPN 433 / 458 send 0-16383,
+ * so values above 30 are scaled to the same 31 lengths. Shortening the loop
+ * keeps the steps past the end, so lengthening it again brings them back.
  *
- * All three step once per cycle of that bus's LFO rate, so the bus's RATE
+ * Both step once per cycle of that bus's LFO rate, so the bus's RATE
  * knob sets the step rate and SYNC clocks it. With SOURCE on F.EG/PGM the
  * firmware parks the bus's LFO generator (shape code 0: its phase stops
  * wrapping; fn_3d91b4 / fn_3d8ec0), so these sources keep their own phase,
@@ -52,8 +56,19 @@
 #define GEN_INC         0x14u
 #define GEN_PHASE       0x16u
 #define GEN_PERIOD      0x18u
-#define MAGIC           0x50474D53UL                /* "PGMS" */
-#define STEPS           16
+#define MAGIC           0x50474D32UL                /* "PGM2" */
+#define STEPS           32
+#define IDX_LEN1        33u                         /* reserved preset parameters */
+#define IDX_LEN2        58u
+#define CASE_SHFTRG     13u
+#define CASE_WALK       14u
+
+/* Current value of parameter idx: word 4-5 of its 10-word entry in the
+ * parameter table at 0x11440 points to it. Overridable for host tests. */
+#ifndef PARAM_VALUE
+#define PARAM_VALUE(idx) \
+    (*(volatile U16 *)(*(volatile U32 *)(0x11440UL + 10UL * (idx) + 4UL)))
+#endif
 
 #ifndef SLEW_ADDR
 #define SLEW_ADDR 0x13FF0UL                         /* lfo_slew's state */
@@ -76,7 +91,7 @@ static float recip(float d)
 #endif
 
 #ifndef STATE_ADDR
-#define STATE_ADDR 0x13F80UL                        /* below lfo_slew's 0x13FF0 */
+#define STATE_ADDR 0x13E00UL                        /* 148 words; free RAM */
 #endif
 
 struct bus_state {
@@ -119,7 +134,16 @@ static void init(void)
     ST.magic = MAGIC;
 }
 
-static float step(volatile struct bus_state *bs, unsigned int which)
+/* Loop length 2-32 from the bus's parameter (menu index or 14-bit MIDI). */
+static unsigned int length(unsigned int bus)
+{
+    unsigned int v = PARAM_VALUE(bus ? IDX_LEN2 : IDX_LEN1);
+    if (v > 30u)
+        v = (unsigned int)(((U32)(v > 16383u ? 16383u : v) * 31UL) >> 14);
+    return v + 2u;
+}
+
+static float step(volatile struct bus_state *bs, unsigned int which, unsigned int bus)
 {
     float v;
     unsigned int len;
@@ -130,15 +154,16 @@ static float step(volatile struct bus_state *bs, unsigned int which)
             bs->step[i] = rnd();
         bs->primed = 1;
     }
-    if (which == 15u) {
+    if (which == CASE_WALK) {
         v = bs->out + 0.25f * rnd();
         if (v > 1.0f)
             v = 2.0f - v;
         else if (v < -1.0f)
             v = -2.0f - v;
     } else {
-        len = (which == 13u) ? 8u : 16u;
-        bs->pos = (bs->pos + 1u) & (len - 1u);      /* len is 8 or 16 */
+        len = length(bus);
+        if (++bs->pos >= len)
+            bs->pos = 0;
         if (rnd() < -0.75f)                         /* probability 1/8 */
             bs->step[bs->pos] = rnd();
         v = bs->step[bs->pos];
@@ -166,12 +191,12 @@ float pgm_source(unsigned int bus, unsigned int which, void *obj)
     bs->phase += inc;
     if (!bs->primed) {
         bs->phase = 0;
-        bs->y = step(bs, which);
+        bs->y = step(bs, which, bus);
     } else if (period != 0 && bs->phase >= period) {
         bs->phase -= period;
         if (bs->phase >= period)                    /* period shrank a lot */
             bs->phase = 0;
-        step(bs, which);
+        step(bs, which, bus);
     }
 
     s = (SLEW.magic == SLEW_MAGIC) ? SLEW.s[bus] : 0.0f;

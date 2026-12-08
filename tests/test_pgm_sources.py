@@ -21,7 +21,9 @@ HARNESS = r"""
 #define U16 uint16_t
 #define U32 uint32_t
 #define S32 int32_t
-unsigned char state_mem[512] __attribute__((aligned(8)));
+unsigned char state_mem[1024] __attribute__((aligned(8)));
+uint16_t params[200];
+#define PARAM_VALUE(i) params[i]
 #define STATE_ADDR ((uintptr_t)state_mem)
 struct { uint32_t magic; float s[2]; } slew_mem;
 #define SLEW_ADDR ((uintptr_t)&slew_mem)
@@ -47,7 +49,10 @@ def lib(tmp_path_factory):
 class Synth:
     def __init__(self, lib, ticks_per_cycle=40):
         self.lib = lib
-        ctypes.memset(ctypes.addressof((ctypes.c_ubyte * 512).in_dll(lib, "state_mem")), 0, 512)
+        ctypes.memset(ctypes.addressof((ctypes.c_ubyte * 1024).in_dll(lib, "state_mem")), 0, 1024)
+        self.params = (ctypes.c_uint16 * 200).in_dll(lib, "params")
+        for i in range(200):
+            self.params[i] = 0
         ctypes.memset(ctypes.addressof((ctypes.c_ubyte * 12).in_dll(lib, "slew_mem")), 0, 12)
         self.obj = (ctypes.c_uint16 * 0x1000)()
         for b in (0, 1):
@@ -64,6 +69,9 @@ class Synth:
         struct.pack_into("<If", mem, 0, 0x534C4557, 0.0)
         struct.pack_into("<f", mem, 4 + 4 * bus, s)
 
+    def length(self, bus, v):
+        self.params[33 if bus == 0 else 58] = v
+
     def run(self, bus, which, n):
         return [self.lib.pgm_source(bus, which, self.obj) for _ in range(n)]
 
@@ -76,7 +84,7 @@ def steps(out):
     return vals
 
 
-@pytest.mark.parametrize("which", [13, 14, 15])
+@pytest.mark.parametrize("which", [13, 14])
 def test_steps_once_per_lfo_cycle_and_stays_in_range(lib, which):
     s = Synth(lib, ticks_per_cycle=40)
     out = np.array(s.run(0, which, 40 * 50))
@@ -85,17 +93,40 @@ def test_steps_once_per_lfo_cycle_and_stays_in_range(lib, which):
     assert np.all(np.abs(out) <= 1.0)
 
 
-@pytest.mark.parametrize("which,length", [(13, 8), (14, 16)])
-def test_turing_loop_repeats_with_occasional_changes(lib, which, length):
+@pytest.mark.parametrize("length", [2, 3, 5, 8, 13, 16, 31, 32])
+def test_shift_register_loop_repeats_with_occasional_changes(lib, length):
     s = Synth(lib, ticks_per_cycle=10)
-    out = np.array(s.run(0, which, 10 * 400))[::10]
+    s.length(0, length - 2)                           # menu index
+    out = np.array(s.run(0, 13, 10 * 600))[::10]
     same = np.mean(out[length:] == out[:-length])
     assert 0.80 <= same <= 0.95                       # 1/8 of steps replaced
+    if length > 2:                                    # not a shorter period
+        assert np.mean(out[1:] == out[:-1]) < 0.5
+
+
+@pytest.mark.parametrize("value,length", [(0, 2), (30, 32), (31, 2), (16383, 32), (8192, 17)])
+def test_length_from_menu_index_or_midi_value(lib, value, length):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.length(1, value)
+    out = np.array(s.run(1, 13, 10 * 600))[::10]
+    assert np.mean(out[length:] == out[:-length]) >= 0.8
+
+
+def test_shortening_keeps_the_later_steps(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.length(0, 14)                                   # 16 steps
+    s.run(0, 13, 10 * 17)
+    st = (ctypes.c_float * 32).from_address(ctypes.addressof(
+        (ctypes.c_ubyte * 1024).in_dll(lib, "state_mem")) + 8)
+    tail = list(st)[8:16]
+    s.length(0, 6)                                    # 8 steps
+    s.run(0, 13, 10 * 200)
+    assert list(st)[8:16] == tail
 
 
 def test_random_walk_moves_at_most_a_quarter(lib):
     s = Synth(lib, ticks_per_cycle=5)
-    out = np.array(s.run(1, 15, 5 * 500))[::5]
+    out = np.array(s.run(1, 14, 5 * 500))[::5]
     assert np.max(np.abs(np.diff(out))) <= 0.25 + 1e-6
 
 
@@ -116,7 +147,7 @@ def test_rate_changes_do_not_race(lib):
         if k % 10 == 0:                               # a knob update every 10 ticks
             s.set(0, 0x14, 100_000_000 // (400 - k // 20))
             s.set(0, 0x16, (k * 7919) % 100_000_000)  # phase rewritten each time
-        out += s.run(0, 14, 1)
+        out += s.run(0, 13, 1)
     assert len(steps(out)) < 30
 
 
@@ -124,13 +155,13 @@ def test_slew_smooths_steps_and_scales_with_period(lib):
     for tpc in (50, 500):
         s = Synth(lib, ticks_per_cycle=tpc)
         s.slew(0, 0.5)
-        out = np.array(s.run(0, 14, tpc * 60))
+        out = np.array(s.run(0, 13, tpc * 60))
         d = np.abs(np.diff(out[tpc * 10:]))
         assert d.max() < 0.1 * 50 / tpc + 0.05         # no jumps
         assert np.ptp(out) > 0.3                        # still moving
     s = Synth(lib, ticks_per_cycle=50)
     s.slew(1, 0.5)                                       # other bus only
-    assert np.max(np.abs(np.diff(s.run(0, 14, 3000)))) > 0.2
+    assert np.max(np.abs(np.diff(s.run(0, 13, 3000)))) > 0.2
 
 
 def test_panel_option_string_edit():
@@ -151,3 +182,65 @@ def test_sets_the_bus_bipolar_flag_for_the_led(lib):
     s = Synth(lib)
     s.run(1, 13, 1)
     assert (s.obj[0x546], s.obj[0x547]) == (0, 1)
+
+
+def _panel_page(img, base=0x400):
+    """A tiny MOD-EDIT-like page: template, two rows plus BACK."""
+    tmpl = b"\\iMOD BUS 1       \n\nPGM SRC:________\nPGM DST:________\n\n\n    \n\0"
+    img[0x40:0x40 + len(tmpl)] = tmpl
+    recs = base + 0x100
+    for k, prm in enumerate([41, 43, 0xFFFF]):
+        struct.pack_into("<5I", img, recs + 20 * k, 0x270 if prm != 0xFFFF else 0x172,
+                         0x200 + 16 * k, prm, 0, 0x903600 if prm != 0xFFFF else 0)
+    struct.pack_into("<3I", img, base, 0x40, 0x30003, recs)
+    return recs
+
+
+def test_panel_menu_row_edit():
+    img = bytearray(b"\xff" * 0x600)
+    old_recs = _panel_page(img)
+    spec = {"menu_rows": [{"page": "0x400", "line": 4, "label": "SHFT LEN:",
+                           "options": [f"{n:2d}" for n in range(2, 33)], "column": 14, "param": 33}]}
+    out = panelpatch.apply(bytes(img), spec)
+    assert out[:0x600] != img
+    tmpl, counts, recs = struct.unpack_from("<3I", out, 0x400)
+    assert counts == 0x40004 and recs >= 0x600 and tmpl >= 0x600
+    text = out[tmpl:out.index(b"\0", tmpl)].decode()
+    assert text.split("\n")[4] == "SHFT LEN:     __"
+    params = [struct.unpack_from("<5I", out, recs + 20 * k)[2] for k in range(4)]
+    assert params == [41, 43, 33, 0xFFFF]
+    rec = struct.unpack_from("<5I", out, recs + 40)
+    assert rec[0] == 0x270 and rec[4] == 0x903600
+    lay, lab, vlay, opt = struct.unpack_from("<4I", out, rec[1])
+    assert (lay, vlay) == (9 << 16 | 4, 2 << 16 | 0x70 << 8 | 4)
+    assert out[lab:out.index(b"\0", lab)] == b"SHFT LEN:"
+    o = out[opt:out.index(b"\0", opt)]
+    assert o.startswith(b"_* 2| 3|") and o.endswith(b"|32") and o.count(b"|") == 30
+    assert out[old_recs:old_recs + 60] == img[old_recs:old_recs + 60]   # stock records untouched
+    with pytest.raises(panelpatch.PanelPatchError):                     # line in use
+        panelpatch.apply(bytes(img), {"menu_rows": [{**spec["menu_rows"][0], "line": 2}]})
+
+
+def test_panel_edits_on_the_real_image():
+    """The committed panel_edits.json applies to the stock 1.2.0 panel image,
+    and the PGM SRC list and both MOD EDIT pages come out as intended."""
+    import json
+    from sub37fw import images, release
+    zips = sorted((ROOT / "firmware").glob("*1.2.0*.zip"))
+    if not zips:
+        pytest.skip("no 1.2.0 firmware zip")
+    spec = json.loads((ROOT / "patches" / "pgm_sources" / "panel_edits.json").read_text())
+    stock = (ROOT / "work" / "extract" / "panel_arm_1.2.0_00000000.bin")
+    if not stock.exists():
+        pytest.skip("no extracted panel image")
+    img = stock.read_bytes()
+    out = panelpatch.apply(img, spec)
+    assert panelpatch.option_count(out, 0xB588) == 15
+    for page, prm, bus in ((0xBBD0, 33, "1"), (0xBBE8, 58, "2")):
+        tmpl, counts, recs = struct.unpack_from("<3I", out, page)
+        assert counts == 0x60006
+        lines = out[tmpl:out.index(b"\0", tmpl)].decode().split("\n")
+        assert lines[0].startswith("\\iMOD BUS " + bus) and lines[6] == "SHFT LEN:     __"
+        params = [struct.unpack_from("<5I", out, recs + 20 * k)[2] for k in range(6)]
+        assert params[4:] == [prm, 0xFFFF]
+    assert len(out) - len(img) < 1024

@@ -20,13 +20,17 @@ HERE = Path(__file__).resolve().parent
 NAME = "pgm_sources"
 BASE_VERSION = "1.2.0"
 STOCK_TABLE = 0x3EFAB4
-NAMES = ["SHFTRG 8", "SHFTRG16", "RND.WALK"]           # values 13, 14, 15
+NAMES = ["  SHFTRG", "RND.WALK"]                       # values 13, 14
 STOCK_COUNT = 13
 RANGE_WORDS = {"MOD 1 PGM SRC range": 0x3EE84B, "MOD 2 PGM SRC range": 0x3EE945}
 
 # Panel: the PGM SRC option string and the two menu items that point to it.
 PANEL_OPTIONS = 0x9E34
 PANEL_POINTERS = [0xB588, 0xB628]
+# SHFTRG length rows on line 6 (empty) of the MOD 1 / MOD 2 EDIT pages,
+# bound to the reserved preset parameters pgm_sources.c reads.
+PANEL_PAGES = {0xBBD0: 33, 0xBBE8: 58}
+LEN_OPTIONS = [f"{n:2d}" for n in range(2, 33)]
 
 
 def run(cmd):
@@ -61,14 +65,20 @@ def main() -> int:
         if m:
             mem[int(m.group(1), 16)] = int(m.group(2), 16)
     lo, hi = min(mem), max(mem)
-    if len(mem) != hi - lo + 1:
-        sys.exit("patch sections are not contiguous")
+    runs, start = [], lo                       # contiguous runs (alignment can leave gaps)
+    for a in range(lo, hi + 2):
+        if a not in mem:
+            if start is not None:
+                runs.append((start, a - 1))
+            start = None
+        elif start is None:
+            start = a
     table = sym("pgm_table")
     if table >> 16 != STOCK_TABLE >> 16:
         sys.exit("table must stay in the 0x3Exxxx page (MOVL XAR7 keeps its high bits)")
     count = STOCK_COUNT + len(NAMES)
     hooks = [
-        {"label": "source switch bound (values 1-15)", "addr": "0x3da08b",
+        {"label": f"source switch bound (values 1-{count - 1})", "addr": "0x3da08b",
          "old": "520b", "new": f"52{count - 2:02x}"},
         {"label": "source switch table address", "addr": "0x3da08e",
          "old": hexwords([0x76C0 | (STOCK_TABLE >> 16), STOCK_TABLE & 0xFFFF]),
@@ -81,8 +91,8 @@ def main() -> int:
         "description": "New PGM SRC mod sources: " + ", ".join(NAMES) +
                        " (needs the matching panel image, see panel_edits.json)",
         "base_version": BASE_VERSION,
-        "blocks": [{"addr": f"{lo:#x}", "words": hexwords([mem[a] for a in range(lo, hi + 1)]),
-                    "expect": "reclaimed:sscanf"}],
+        "blocks": [{"addr": f"{s:#x}", "words": hexwords([mem[a] for a in range(s, e + 1)]),
+                    "expect": "reclaimed:sscanf"} for s, e in runs],
         "hooks": hooks,
     }
     (HERE / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
@@ -90,6 +100,8 @@ def main() -> int:
         "name": NAME, "base_version": BASE_VERSION,
         "option_string": {"stock_addr": f"{PANEL_OPTIONS:#x}", "append": NAMES},
         "pointers": [f"{p:#x}" for p in PANEL_POINTERS],
+        "menu_rows": [{"page": f"{pg:#x}", "line": 6, "label": "SHFT LEN:", "options": LEN_OPTIONS,
+                       "column": 14, "param": prm} for pg, prm in PANEL_PAGES.items()],
     }
     (HERE / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")
     print(f"{NAME}.json: {hi - lo + 1} words at {lo:#x}-{hi:#x}, table {table:#x}, "

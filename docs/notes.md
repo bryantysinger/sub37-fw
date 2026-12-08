@@ -368,3 +368,37 @@ a separate region) is open, and it matters for brick risk.
   covers the reserved parameters. (CC 99 = 3 with CC 98 = 50 or 70; an
   earlier test sent CC 98 = 54, which is NRPN 438, MOD 1 CTL4 AMT, and
   looked like a failure.)
+- **Spare preset parameters (2026-12-07).** The parameter table's entries
+  with the do-nothing callback 0x3D8000 include the manual's "(RESERVED)"
+  rows. Full 14-bit ones besides 34 and 54: 29, 31, 32, 33 (NRPN 429,
+  431-433) and 56, 57, 58, 59 (456-459), plus 75 and 78; smaller-range ones:
+  14, 39, 64, 73, 74, 76, 77. A DP-tracking scan of the C28x code finds no
+  direct reads of their current values (as for 34 and 54). That they are
+  stored in presets is shown only for 34 and 54 so far.
+- **Panel menu structure (2026-12-07).** A menu page is a 12-byte descriptor
+  (template string, two counts packed as 0xNNNNMMMM, record list), e.g.
+  MOD 1 EDIT at 0xBBD0: template 0xA7DC ("\iMOD BUS 1" and one line per
+  row, `_` marking value fields), 0x50005, records at 0xE810; MOD 2 EDIT at
+  0xBBE8 (0xA8A8, 0x50005, 0xE874). A record is 20 bytes: type (0x270 for an
+  editable value, 0x16c a submenu link, 0x172 an action), pointer to the
+  row's label item, parameter number (main-processor index, 0x400+ for
+  globals, 0xFFFF for BACK/links), link target, handler word 0x903600. An
+  item is (layout, string pointer), the label item followed by its value
+  item; layout = width << 16 | x << 8 | line, e.g. PGM SRC: 0x80002 and its
+  value 0x84002. MOD EDIT pages use lines 2-5 and BACK on line 7, so line 6
+  is free. `fn_4684` converts an edited value for the record's parameter:
+  a few parameters have hard-coded ranges (bend, transpose, PGM DST); the
+  rest go by the value string's type, `_*` giving an option index
+  (`fn_8d88` over the `|` count), `_D`/`_p` the raw 14-bit value, `_d` the
+  value >> 7. It then posts (parameter, value) through `fn_77d6`. So a new
+  row with a `_*` option list needs only data: strings, two items, a
+  relocated record list and a new template.
+- **SHFTRG length row (2026-12-07, built, not yet on hardware).**
+  `pgm_sources` now has SHFTRG (13) and RND.WALK (14); the loop length is
+  parameter 33 (MOD 1) or 58 (MOD 2), edited from a `SHFT LEN` row on line
+  6 of each MOD EDIT page. The menu sends the option index 0-30; values
+  above 30 (MIDI) are scaled to the same 31 lengths. State moved to RAM
+  0x13E00 (148 words, magic "PGM2"); `diag_pwm` moved to 0x3E43A0 to stay
+  clear of the larger code. The panel startup copies its init table up to
+  0xF238, the stock image's end, so data appended after it is not touched.
+

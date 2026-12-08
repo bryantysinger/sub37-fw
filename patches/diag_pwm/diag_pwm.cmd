@@ -1,7 +1,7 @@
 /* After pgm_sources in the block freed by hexscan. */
 MEMORY
 {
-    PATCH (RWX) : origin = 0x3E437E, length = 0x03E3
+    PATCH (RWX) : origin = 0x3E43A0, length = 0x03C1
 }
 SECTIONS
 {
