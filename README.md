@@ -7,7 +7,7 @@ musical values" mode for six knobs. With KNOB SHIFT blinking:
 
 | Knob | Snaps to |
 |---|---|
-| OSC 1 / OSC 2 WAVE | triangle, sharktooth, saw, square, 1/4 pulse, 1/8 pulse, narrowest pulse |
+| OSC 1 / OSC 2 WAVE | triangle, sharktooth, saw, square, 1/3 pulse, 1/6 pulse |
 | OSC 2 FREQUENCY | semitones from −7 to +7 |
 | MOD 1 / MOD 2 PITCH AMT | −24, −19, −12, −7, −5, −4, −3, −2, −1, 0, +1, +2, +3, +4, +5, +7, +12, +19, +24 semitones |
 | FILTER KB TRACK | off, 1:2, 1:1, 2:1 |
@@ -59,7 +59,9 @@ F.EG/PGM:
 - `RND.WALK`: a random walk; each step moves up to a quarter of the range.
 
 Both step once per cycle of the bus's RATE (or clock division with SYNC
-on), output -1 to +1, take that bus's slew, and are saved with presets. A
+on), output -1 to +1, take that bus's slew, and are saved with presets.
+With the bus's KB RESET on, a new note restarts them as it restarts the
+LFO: SHFTRG plays from the first step of its loop, RND.WALK takes a step. A
 preset that uses them loads as FILT EG on stock firmware. This mod also
 changes the panel image (the menu names), so it needs all four update steps.
 
@@ -152,7 +154,7 @@ needed.
 Patch specs (`patches/*/*.json`) hold only the patch's own words plus the
 stock words it expects at each hook, so a spec can only be applied to the
 release it was built for. Free space is tight: the main image has 284 unused
-words, of which `knob_latch` uses 279.
+words, of which `knob_latch` uses 277.
 
 Background and findings: [docs/notes.md](docs/notes.md) (processors, the
 parameter path, KNOB SHIFT, the update handler), [docs/format.md](docs/format.md)

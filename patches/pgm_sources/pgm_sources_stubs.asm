@@ -15,6 +15,20 @@ pgm_case14:
         MOVB    AH, #14
         LB      pgm_source
 
+; KB RESET: the note-on calls to the LFO reset fn_3eab81 (XAR4 = LFO object)
+; come here instead; set reset[bus] in pgm_sources' state and continue into
+; the stock reset, which returns to the note-on code. STATE_ADDR + 4 is
+; struct pgm_state's reset[] (pgm_sources.c).
+        .global pgm_kbr1, pgm_kbr2
+pgm_kbr1:
+        MOVL    XAR5, #0x13E04
+        MOV     *+XAR5[0], #1
+        LB      0x3EAB81
+pgm_kbr2:
+        MOVL    XAR5, #0x13E05
+        MOV     *+XAR5[0], #1
+        LB      0x3EAB81
+
 ; The stock table's 12 entries (values 1-12), then the new ones.
         .sect   ".econst"
         .align  2

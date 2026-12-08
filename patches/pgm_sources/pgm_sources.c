@@ -15,6 +15,12 @@
  * so values above 30 are scaled to the same 31 lengths. Shortening the loop
  * keeps the steps past the end, so lengthening it again brings them back.
  *
+ * KB RESET: the note-on code calls the LFO reset fn_3eab81 for a bus whose
+ * KB RESET is on (0x3D9DE0 for MOD 1, 0x3D9DF2 for MOD 2, the only calls).
+ * pgm_kbr1/pgm_kbr2 take those calls, set reset[bus] and go on to the
+ * stock reset; the next tick restarts the bus's step clock and takes a step
+ * at once, SHFTRG from the start of its loop.
+ *
  * Both step once per cycle of that bus's LFO rate, so the bus's RATE
  * knob sets the step rate and SYNC clocks it. With SOURCE on F.EG/PGM the
  * firmware parks the bus's LFO generator (shape code 0: its phase stops
@@ -91,7 +97,7 @@ static float recip(float d)
 #endif
 
 #ifndef STATE_ADDR
-#define STATE_ADDR 0x13E00UL                        /* 148 words; free RAM */
+#define STATE_ADDR 0x13E00UL                        /* 154 words; free RAM */
 #endif
 
 struct bus_state {
@@ -105,6 +111,7 @@ struct bus_state {
 struct pgm_state {
     U32 magic;
     U32 seed;
+    U16 reset[2];                                   /* set by pgm_kbr1/2 (stubs.asm) */
     struct bus_state bus[2];
 };
 #define ST (*(volatile struct pgm_state *)STATE_ADDR)
@@ -122,6 +129,8 @@ static void init(void)
 {
     unsigned b, i;
     ST.seed = 0x1D872B41UL;
+    ST.reset[0] = 0;
+    ST.reset[1] = 0;
     for (b = 0; b < 2; b++) {
         for (i = 0; i < STEPS; i++)
             ST.bus[b].step[i] = 0.0f;
@@ -189,6 +198,14 @@ float pgm_source(unsigned int bus, unsigned int which, void *obj)
     period = *(volatile U32 *)(gen + GEN_PERIOD);
 
     bs->phase += inc;
+    if (ST.reset[bus]) {                            /* KB RESET on a new note */
+        ST.reset[bus] = 0;
+        if (bs->primed) {
+            bs->phase = 0;
+            bs->pos = 0xFFFFu;                      /* the step below plays step 0 */
+            step(bs, which, bus);
+        }
+    }
     if (!bs->primed) {
         bs->phase = 0;
         bs->y = step(bs, which, bus);

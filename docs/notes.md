@@ -406,3 +406,14 @@ a separate region) is open, and it matters for brick risk.
   value survives leaving the page, and presets save and restore it. Stored
   0 means length 2 (Init and older presets); moving 8 to the front of the
   list was rejected to keep the numbers in order.
+- **KB RESET (2026-12-07).** The note-on code (around 0x3D9DD0) checks
+  each bus's KB RESET flag (synth +0x5B2 MOD 1, +0x5B4 MOD 2) and, for the
+  first note or when +0x59B is set, calls the LFO reset `fn_3eab81` with the
+  LFO object: at 0x3D9DE0 (MOD 1) and 0x3D9DF2 (MOD 2), its only callers.
+  `fn_3eab81` calls `fn_3e8b18` (the clock-sync side) and, when the LFO's
+  +0x5E pointer reads 0 (not synced), `fn_3e7f82` on the generator.
+  `pgm_sources` takes both calls (`pgm_kbr1/2`), sets a flag in its state
+  (0x13E04 + bus) and continues into `fn_3eab81`. Related generator
+  helpers: `fn_3e7d72` sets the phase to a fraction of the period,
+  `fn_3e7e10` sets it raw, `fn_3e7db6` sets the period and rescales the
+  phase (why rate changes rewrite it).

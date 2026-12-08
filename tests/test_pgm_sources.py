@@ -112,12 +112,54 @@ def test_length_from_menu_index_or_midi_value(lib, value, length):
     assert np.mean(out[length:] == out[:-length]) >= 0.8
 
 
+# Host layout of struct pgm_state: magic, seed, reset[2], then bus[0]
+# (step[32], out, y, phase, pos, primed).
+RESET, BUS0, BUS_SIZE, POS = 8, 12, 144, 140
+
+
+def _state(lib):
+    return ctypes.addressof((ctypes.c_ubyte * 1024).in_dll(lib, "state_mem"))
+
+
+def test_kb_reset_restarts_the_loop_at_step_one(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.length(0, 3)                                    # 5 steps
+    base = _state(lib)
+    reset = ctypes.c_uint16.from_address(base + RESET)
+    pos = ctypes.c_uint16.from_address(base + BUS0 + POS)
+    steps = (ctypes.c_float * 32).from_address(base + BUS0)
+    s.run(0, 13, 10 * 3 + 4)                          # part way into the loop
+    assert pos.value != 0
+    reset.value = 1
+    out = s.run(0, 13, 1)
+    assert reset.value == 0 and pos.value == 0
+    assert out[-1] == steps[0]                        # stepped at once, slew off
+    later = s.run(0, 13, 9)                           # then a full step period
+    assert pos.value == 0 and later[-1] == steps[0]
+    s.run(0, 13, 1)
+    assert pos.value == 1
+
+
+def test_kb_reset_only_touches_its_own_bus(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    base = _state(lib)
+    s.run(0, 13, 10 * 3 + 4)
+    s.run(1, 13, 10 * 3 + 4)
+    p0 = ctypes.c_uint16.from_address(base + BUS0 + POS).value
+    ctypes.c_uint16.from_address(base + RESET + 2).value = 1
+    s.run(0, 13, 1)
+    assert ctypes.c_uint16.from_address(base + BUS0 + POS).value == p0
+    assert ctypes.c_uint16.from_address(base + RESET + 2).value == 1   # waits for bus 2
+    s.run(1, 13, 1)
+    assert ctypes.c_uint16.from_address(base + BUS0 + BUS_SIZE + POS).value == 0
+
+
 def test_shortening_keeps_the_later_steps(lib):
     s = Synth(lib, ticks_per_cycle=10)
     s.length(0, 14)                                   # 16 steps
     s.run(0, 13, 10 * 17)
     st = (ctypes.c_float * 32).from_address(ctypes.addressof(
-        (ctypes.c_ubyte * 1024).in_dll(lib, "state_mem")) + 8)
+        (ctypes.c_ubyte * 1024).in_dll(lib, "state_mem")) + BUS0)
     tail = list(st)[8:16]
     s.length(0, 6)                                    # 8 steps
     s.run(0, 13, 10 * 200)

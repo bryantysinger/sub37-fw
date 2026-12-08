@@ -43,6 +43,15 @@ def hexwords(ws):
     return " ".join(f"{w:04x}" for w in ws)
 
 
+# Note-on calls to the LFO reset (fn_3eab81) made when KB RESET is on.
+STOCK_RESET = 0x3EAB81
+KB_RESET_CALLS = [("MOD 1", 0x3D9DE0, "pgm_kbr1"), ("MOD 2", 0x3D9DF2, "pgm_kbr2")]
+
+
+def lcr(addr: int) -> list[int]:
+    return [0x7640 | ((addr >> 16) & 0x3F), addr & 0xFFFF]
+
+
 def main() -> int:
     cgt = os.environ.get("TI_CGT_C2000")
     if not cgt:
@@ -50,7 +59,7 @@ def main() -> int:
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--abi=eabi",
          f"-I{cgt / 'include'}", f"{NAME}.c", f"{NAME}_stubs.asm", "-z", f"{NAME}.cmd",
-         "--entry_point=pgm_source", "--retain=pgm_table", "--rom_model", "--disable_auto_rts",
+         "--entry_point=pgm_source", "--retain=pgm_table", "--retain=pgm_kbr1", "--retain=pgm_kbr2", "--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -84,7 +93,10 @@ def main() -> int:
          "old": hexwords([0x76C0 | (STOCK_TABLE >> 16), STOCK_TABLE & 0xFFFF]),
          "new": hexwords([0x76C0 | (table >> 16), table & 0xFFFF])},
     ] + [{"label": k, "addr": f"{a:#x}", "old": f"{STOCK_COUNT:04x}", "new": f"{count:04x}"}
-         for k, a in RANGE_WORDS.items()]
+         for k, a in RANGE_WORDS.items()] + [
+        {"label": f"KB RESET note-on call, {bus}", "addr": f"{site:#x}",
+         "old": hexwords(lcr(STOCK_RESET)), "new": hexwords(lcr(sym(stub)))}
+        for bus, site, stub in KB_RESET_CALLS]
     spec = {
         "name": NAME,
         "short": "pgm",

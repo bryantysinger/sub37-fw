@@ -6,8 +6,8 @@
  * (stock behavior). With KNOB SHIFT on (blinking), the knob's travel is
  * split into zones, each snapping to one stop:
  *
- *   OSC 1 / OSC 2 WAVE   triangle, sharktooth, saw, square, 1/4, 1/8,
- *                        narrowest pulse
+ *   OSC 1 / OSC 2 WAVE   triangle, sharktooth, saw, square, 1/3 and 1/6
+ *                        pulse (the Minimoog's switch: 35% and 15%)
  *   OSC 2 FREQUENCY      semitones -7..+7
  *   MOD 1 / MOD 2 PITCH  0, ±1, 2, 3, 4, 5, 7, 12, 19, 24 semitones
  *   FILTER KB TRACK      off, 1:2, 1:1, 2:1
@@ -43,10 +43,10 @@ extern void fn_3daf8f(unsigned int index, unsigned int value, void *obj);
  * A zero count ends the table.
  */
 static const unsigned int latches[] = {
-    1, 80, 7, NEAREST | 128,                         /* OSC 1 WAVE (measured) */
-        384, 2048, 6240, 11368, 14080, 15450, 16383,
-    1, 84, 7, NEAREST | 128,                         /* OSC 2 WAVE (measured) */
-        384, 2016, 6112, 11248, 13952, 15320, 16383,
+    1, 80, 6, NEAREST | 256,                         /* OSC 1 WAVE (measured) */
+        384, 2048, 6240, 11368, 13184, 14976,
+    1, 84, 6, NEAREST | 256,                         /* OSC 2 WAVE (measured) */
+        384, 2016, 6112, 11248, 13056, 14848,
     1, 87, 15, 160,                                  /* OSC 2 FREQUENCY, -7..+7 */
         0, 819, 1725, 2731, 3855, 5120, 6554, 8192,
         9830, 11264, 12528, 13653, 14659, 15564, 16383,

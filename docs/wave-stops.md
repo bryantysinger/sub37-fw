@@ -29,11 +29,16 @@ placed about 90 below the edge so drift cannot tip it over.
 | Triangle | 384 | 384 | best triangle match, even harmonics about −45 dB |
 | Saw | 6240 | 6112 | within 0.1 dB of the best saw, 90 below the edge |
 | Square (1/2) | 11368 | 11248 | even-harmonic null −26 dB |
-| 1/3 (reference) | 13184 | 13056 | harmonics 3, 6, 9… at the −50 dB floor |
-| Pulse 1/4 | 14080 | 13952 | harmonics 4, 8, 12, 16 at the floor |
-| 1/6 (reference) | 14976 | 14848 | harmonic 6 at about −47 dB |
-| Pulse 1/8 | ≈15450 | ≈15320 | harmonic-8 null, ±40 |
-| Narrowest | 16383 | 16383 | top of range |
+| Pulse 1/3 | 13184 | 13056 | harmonics 3, 6, 9… at the −50 dB floor |
+| 1/4 (reference) | 14080 | 13952 | harmonics 4, 8, 12, 16 at the floor |
+| Pulse 1/6 | 14976 | 14848 | harmonic 6 at about −47 dB |
+| 1/8 (reference) | ≈15450 | ≈15320 | harmonic-8 null, ±40 |
+| Narrowest (reference) | 16383 | 16383 | top of range |
+
+`knob_latch` uses the Minimoog's set: its switch has square, a wide pulse
+and a narrow pulse, nominally 35% and 15% (Moog's own matching notes for
+the Phatty and Voyager), so the stops are the 1/3 and 1/6 nulls, the
+nearest precisely measurable points.
 
 OSC 2 sits a near-constant 120 to 128 below OSC 1 from the saw edge up, and
 equal at the triangle and top: one shaper's threshold is offset, the shape
@@ -106,18 +111,18 @@ Common to all six:
   a separate branch and is left stock.
 - **Zones per knob.** OSC 2 FREQUENCY (15 stops) and PITCH AMT (19) split
   the knob's travel into equal zones, so the knob feels like a switch. WAVE
-  (7) and KB TRACK (4) use nearest-stop zones, whose edges are the midpoints
+  (6) and KB TRACK (4) use nearest-stop zones, whose edges are the midpoints
   between neighbouring stops, so each stop sits where the stock knob puts
   it. A flag bit (0x8000) in the table's hysteresis word selects the mode.
-  WAVE's narrowest zone, the narrowest pulse, is 2.9% of the travel.
+  WAVE's narrowest zone, the triangle, is 7.4% of the travel.
 - **Hysteresis without extra RAM.** If the stored value is one of this
-  knob's stops, the knob must move past that zone's edges (128 for WAVE, 160
+  knob's stops, the knob must move past that zone's edges (256 for WAVE, 160
   for FREQUENCY and PITCH AMT, 384 for KB TRACK) to change it; otherwise it snaps
   straight to its zone. The stored value is read through the parameter
   table, so no extra state is kept.
 - **One event per step.** The setter is called only when the stop changes,
   so MIDI out and the display see one message per step.
-- `knob_latch`: 279 of the 284 free words at 0x3EFADE, one packed stop table,
+- `knob_latch`: 277 of the 284 free words at 0x3EFADE, one packed stop table,
   hooks at 0x3DB9F4 (MOD 1 PITCH), 0x3DBA5D (MOD 2 PITCH), 0x3DBA7F (OSC 2
   FREQ), 0x3DBAA7 / 0x3DBACF (WAVE) and 0x3DBB8E (KB TRACK; its alternate
   branch for another mode is left stock). Turning shift off and moving a knob
