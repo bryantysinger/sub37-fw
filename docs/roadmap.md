@@ -13,7 +13,7 @@ later Moog releases), and from the project's Discord.
 | `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
 | `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0; saved with presets (NRPN 434/454) in v0.3.0 |
 | `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK | on hardware, saved with presets, v0.3.0; length row on hardware |
-| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like): ARP RHYTHM page, per preset | built, not yet on hardware |
+| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like): ARP RHYTHM page, per preset | on hardware, saved with presets |
 | `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
 
