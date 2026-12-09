@@ -25,6 +25,16 @@ updated.
 
     "menu_rows": [{"page": "0xbbd0", "line": 6, "label": "SHFT LEN:",
                    "options": [" 2", " 3", ...], "column": 14, "param": 33}]
+
+3. Add a whole page (`menu_pages`): a title, rows like (2) on lines 2 on,
+   BACK on line 7, and a submenu link ("... >>") on an empty line of an
+   existing page, appended after that page's records. A link record is
+   (0x16C, item, 0xFFFF, link, 0), where link points to a (1, page) pair.
+
+    "menu_pages": [{"title": "ARP RHYTHM",
+                    "rows": [{"label": "STEPS:", "options": ["OFF", "  2", ...],
+                              "param": 29}, ...],
+                    "link": {"page": "0xbc84", "line": 7, "label": "ARP RHYTHM    >>"}}]
 """
 
 from __future__ import annotations
@@ -52,7 +62,10 @@ def _cstring(img: bytes, addr: int) -> bytes:
 REC_SIZE = 20
 REC_VALUE = 0x270                       # record type of an editable value
 REC_HANDLER = 0x903600
+REC_LINK = 0x16C                        # record type of a submenu link
+REC_BACK = 0x172                        # record type of (BACK)<<
 NO_PARAM = 0xFFFF
+BACK_ITEM = 0xB0C4                      # stock "(BACK)<<" item (1.2.0), line 7
 
 
 def _append(img: bytearray, data: bytes) -> int:
@@ -102,6 +115,65 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     struct.pack_into("<3I", img, page, new_tmpl, counts + 0x10001, new_recs)
 
 
+def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
+    def string(s: bytes) -> int:
+        if s not in strings:
+            strings[s] = _append(img, s + b"\0")
+        return strings[s]
+
+    back_lay, back_str = struct.unpack_from("<2I", img, BACK_ITEM)
+    if _cstring(img, back_str) != b"(BACK)<<":
+        raise PanelPatchError(f"no (BACK)<< item at {BACK_ITEM:#x}")
+    rows = page["rows"]
+    if not 1 <= len(rows) <= 5:
+        raise PanelPatchError("a page holds 1-5 rows (lines 2-6)")
+    lines = ["\\i" + page["title"].ljust(16)[:16], ""]
+    recs = b""
+    for n, row in enumerate(rows):
+        line, label, options = 2 + n, row["label"], row["options"]
+        width = len(options[0])
+        col = int(row.get("column", 16 - width))
+        if any(len(o) != width or "|" in o or not o.isascii() for o in options):
+            raise PanelPatchError("options must be ASCII, without '|', all the same width")
+        if col < len(label) or col + width > 16:
+            raise PanelPatchError(f"row {label!r} does not fit in 16 columns")
+        lines.append(label.ljust(col) + "_" * width)
+        lab = string(label.encode())
+        opt = string(b"_*" + b"|".join(o.encode() for o in options))
+        item = _append(img, struct.pack("<4I", len(label) << 16 | line, lab,
+                                        width << 16 | (col * 8) << 8 | line, opt))
+        recs += struct.pack("<5I", REC_VALUE, item, int(row["param"]), 0, REC_HANDLER)
+    recs += struct.pack("<5I", REC_BACK, BACK_ITEM, NO_PARAM, 0, 0)
+    while len(lines) < 7:
+        lines.append("")
+    lines += ["    ", ""]
+    tmpl = string("\n".join(lines).encode("latin1"))
+    rec_addr = _append(img, recs)
+    n = len(rows) + 1
+    desc = _append(img, struct.pack("<3I", tmpl, n << 16 | n, rec_addr))
+
+    link = page["link"]
+    parent, line = int(link["page"], 0), int(link["line"])
+    ptmpl, pcounts, precs = struct.unpack_from("<3I", img, parent)
+    pn = pcounts >> 16
+    if pn < 1 or pn > 15:
+        raise PanelPatchError(f"no menu page descriptor at {parent:#x}")
+    for k in range(pn):
+        f = struct.unpack_from("<5I", img, precs + REC_SIZE * k)
+        if struct.unpack_from("<I", img, f[1])[0] & 0xFF == line:
+            raise PanelPatchError(f"page {parent:#x}: line {line} is in use")
+        if f[0] == REC_BACK:
+            raise PanelPatchError(f"page {parent:#x} has BACK; links go on pages without it")
+    label = link["label"].encode()
+    if len(label) > 16:
+        raise PanelPatchError("link label is longer than 16 characters")
+    item = _append(img, struct.pack("<2I", 16 << 16 | line, string(label)))
+    pair = _append(img, struct.pack("<2I", 1, desc))
+    old = bytes(img[precs:precs + REC_SIZE * pn])
+    new_recs = _append(img, old + struct.pack("<5I", REC_LINK, item, NO_PARAM, pair, 0))
+    struct.pack_into("<3I", img, parent, ptmpl, pcounts + 0x10001, new_recs)
+
+
 def apply(img: bytes, spec: dict) -> bytes:
     img = bytearray(img)
     if "option_string" in spec:
@@ -109,6 +181,8 @@ def apply(img: bytes, spec: dict) -> bytes:
     strings: dict = {}
     for row in spec.get("menu_rows", []):
         _add_menu_row(img, row, strings)
+    for page in spec.get("menu_pages", []):
+        _add_menu_page(img, page, strings)
     return bytes(img)
 
 

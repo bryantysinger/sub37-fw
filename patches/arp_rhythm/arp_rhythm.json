@@ -1,0 +1,21 @@
+{
+  "name": "arp_rhythm",
+  "short": "arp",
+  "description": "Euclidean rhythm for the arpeggiator (STEPS/HITS/ROTATE per preset; needs the matching panel image, see panel_edits.json)",
+  "base_version": "1.2.0",
+  "blocks": [
+    {
+      "addr": "0x3e4470",
+      "words": "b2bd aabd a2bd fe20 5aa9 88a8 9fa2 2fa8 93a6 6114 5cad dca0 5da4 5cad 9b00 de81 dc90 5ca4 b509 00a6 b600 54a8 56bf 0185 56b6 01a7 9d01 7f84 7700 92aa 5201 6955 54a2 6904 92a2 27a9 6f02 27aa 5200 611c 5cad 88ab dca0 5da4 5cad de81 9b00 dc90 80a4 b510 00a6 5cad 92a8 94a2 58a9 dc90 5ca4 9294 5cad 2dc5 dca0 5ca4 ff66 9887 9d01 9294 7285 92ab 54a2 6828 88aa 0eab 0fa6 6122 92aa 93ab 9eab 9cff 88a9 95a2 2da8 d400 b517 00a6 5dad dd90 80a5 5dad 93a4 95ac dd90 5aa5 5dad 92a4 5bad 58a8 dda0 5da5 94ab 59a9 dba0 9395 5da3 9297 969a dc01 979d 92aa 6f02 92a2 9eab 2fa9 5aab 92aa 5201 66ad 94a2 b600 6115 5cad 88a9 dca0 5da4 5cad de81 2bac dc90 5ca4 b509 00a6 9384 ff67 99a7 93ac 9585 2da8 7700 7700 7700 fea0 82be 92a7 86be 8bbe 0006 520f 690b 1ba9 3fff 6603 5ca9 6f03 8f00 3fff a8a9 2901 ff49 0006 b2bd aabd a2bd fe02 82a4 8f01 1566 8ac4 92c4 767e 4501 5200 59a9 6178 8f01 157a 8ac4 92c4 767e 4501 9b01 95a9 5aa8 d901 92a1 54a2 6702 5aa1 8f01 1584 8ac4 92c4 767e 4501 9641 92a1 5441 6607 9241 9ea1 9641 92a1 5441 69fb 8f01 3ec0 28a9 4152 54c4 600d 8f01 3ec2 88c4 0ea1 0fa6 6007 8f01 3ec3 88c4 0ea2 0fa6 611b 8f01 3ec0 28a9 4152 54c4 6104 8f01 3ec1 2bc4 92a2 93a1 767e 4470 76c1 3ec4 7681 3ec2 8f41 3ec3 8f01 3ec0 96c7 79c6 7ac5 28c4 4152 d057 9293 6128 d049 9293 6125 8f01 3ec1 92a1 54c4 6602 2bc4 92c4 9441 2da9 92a1 54ac 6602 74ac 8f01 3ec4 93c4 8f01 3ec1 5cc4 ff63 9101 dc01 54a4 6906 8f01 3ec1 92c4 9c01 6f02 9a00 8f01 3ec1 5300 96c4 6005 6f08 8f01 3ec1 2bc4 76fd f596 8aa3 3e67 fe82 82be 86be 8bbe 0006",
+      "expect": "reclaimed:sscanf"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "arp step call (fn_3dfd53 -> fn_3df596)",
+      "addr": "0x3dfde5",
+      "old": "767d f596",
+      "new": "767e 450e"
+    }
+  ]
+}

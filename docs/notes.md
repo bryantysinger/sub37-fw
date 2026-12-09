@@ -438,3 +438,30 @@ a separate region) is open, and it matters for brick risk.
   target objects (0x11620 + 0x28 k: DEST 2 -> 0x11760, 4 -> 0x11788,
   5 -> 0x11800; 0 picks 0x11620/0x11648 by OSC; 1 and 3 return 0 and are
   handled elsewhere, VCA LEVEL likely one of them).
+- **VCA gain (2026-12-08).** In the per-tick code at 0x3DA6E9: VCA level =
+  clamp(base + MOD 1 VCA mod (synth +0x0E) + MOD 2 VCA mod (+0x16), 0, 1),
+  stored at +0xA8C and multiplied by the amp EG's output at 0x3D972D. The
+  base (+0xA8A) is parameter 158 / 16384, which the panel calls PRESET VOL
+  (PRESET EDIT 2, percent); Init writes 1.0. Presets at full volume leave
+  no room above, so only negative VCA LEVEL modulation does anything (the
+  long-standing forum complaint). DEST values: 0 = other LFO's rate,
+  1 = VCA LEVEL, 2 = OSC 1 WAVE, 3 = both, 4 = OSC 2 WAVE, 5 = NOISE,
+  6 = EG TIME/PGM (the manual's CC values 0, 18, 37, 55, 73, 91, 110).
+  The bus's dest amount x source lands per DEST in the switch at 0x3DA49E
+  (MOD 2) / 0x3DA7B4 (MOD 1).
+- **Arpeggiator (2026-12-08).** Object at 0xA300; its clock is a
+  clock-division generator at +0x24 (0xA324, the LFO SYNC machinery). The
+  per-tick routine `fn_3dfd53` (called from 0x3EB24D) ends the note at its
+  gate time (`fn_3df51f`; swing alternates two gate lengths), runs ratchets
+  (`fn_3df382`), and when the clock says a step is due (`fn_3e8bab` on
+  +0x24) calls `fn_3df596` at 0x3DFDE5 to advance and start the next note.
+  `fn_3df596` does nothing unless +0x57 (arp on) and +0x49 (notes held) are
+  set. Parameters: 12 GATE LENGTH (`fn_3dfcd9`), 13 CLOCK DIV
+  (`fn_3dfd3a`), 15 SWING, 16 STEP1 RESET, 7 END NOTES. `arp_rhythm` wraps
+  the 0x3DFDE5 call. Menu: ARPEGGIATOR page 0xBB40 (full); PRESET EDIT 1
+  (0xBC84) holds the links on lines 2-5 and KB TRNSPOSE on 6, so line 7 is
+  free and ARP RHYTHM's link goes there. A link record is (0x16C, item,
+  0xFFFF, pointer to (1, page), 0); BACK is (0x172, item 0xB0C4, 0xFFFF,
+  0, 0). The low half of a page's counts word is the records plus any
+  template-only fields (PRESET EDIT 1's page number, the SYSEX page's
+  extra field).

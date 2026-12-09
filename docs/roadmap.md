@@ -13,6 +13,7 @@ later Moog releases), and from the project's Discord.
 | `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
 | `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0; saved with presets (NRPN 434/454) in v0.3.0 |
 | `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK | on hardware, saved with presets, v0.3.0; length row on hardware |
+| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like): ARP RHYTHM page, per preset | built, not yet on hardware |
 | `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
 
@@ -41,11 +42,13 @@ later Moog releases), and from the project's Discord.
   document it; the forum asked for randomize "reachable from the Init
   button", with a degree setting.
 
-- **PING drives the VCA directly:** trace where the VCA control value is
-  built from the amp EG (and which output carries it), then let PING set
-  the amplitude in place of the EG, for a true low-pass gate (no sustain,
-  same curve and memory as the filter). VCA LEVEL modulation is too
-  shallow (docs/notes.md).
+- **PING low-pass gate, to test:** PRESET VOL 0, amp EG open, PING to VCA
+  LEVEL (positive) and FILTER AMT. If it works, possibly let a PING bus
+  rest the VCA at 0 by itself, so PRESET VOL can stay at full (an
+  automatic rule for every positive VCA amount was rejected: it would
+  change old presets, silence MOD 1 with the wheel down, and jump at 0).
+- **ARP RHYTHM TIE mode:** hold the note through the rests (restart the
+  gate timer on skipped steps) for true 3-3-2 durations.
 - **Mutation probability for SHFTRG** (fixed at 1/8 per step visit, at any
   length): a per-bus setting, 0 locking the loop. Performance idea: the mod
   wheel as a source for it (wheel down = locked, up = every step new, with a

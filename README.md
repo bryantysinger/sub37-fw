@@ -75,6 +75,27 @@ LFO: SHFTRG plays from the first step of its loop, RND.WALK takes a step. A
 preset that uses them loads as FILT EG on stock firmware. This mod also
 changes the panel image (the menu names), so it needs all four update steps.
 
+A fourth mod, `arp_rhythm`, gives the arpeggiator Euclidean rhythms. A new
+ARP RHYTHM page (PRESET EDIT 1, below KB TRNSPOSE) has STEPS (OFF or
+2-16), HITS (1-16) and ROTATE (0-15): HITS hits are spread as evenly as
+possible over STEPS arp clock steps (Bjorklund's algorithm), and the other
+steps are rests; the arp's note order advances only on hits. Some patterns,
+at a CLOCK DIV of 1/16:
+
+| Rhythm | STEPS | HITS | ROTATE | Pattern |
+|---|---|---|---|---|
+| Tresillo (3-3-2) | 8 | 3 | 0 | `x..x..x.` |
+| Cinquillo | 8 | 5 | 0 | `x.xx.xx.` |
+| Four on the floor | 16 | 4 | 0 | `x...x...x...x...` |
+| 5 in 16 (bossa-like) | 16 | 5 | 0 | `x..x..x..x..x...` |
+| 12/8 bell, 7 in 12 | 12 | 7 | 5 | `x.xx.x.x.xx.` |
+| 3 in 7 (polymeter) | 7 | 3 | 0 | `x.x.x..` |
+
+The pattern restarts when the arp stops or all keys are released (with
+LATCH it keeps going). Swing, gate length and ratchets work as usual. The
+settings are saved with presets (NRPN 429, 431, 432); STEPS OFF, the
+default, is the stock arp. It also changes the panel image.
+
 > **Disclaimer.** This is an unofficial modification, not made or endorsed by
 > Moog Music. Flashing modified firmware is at your own risk. Moog's normal
 > update procedure restores the stock firmware, and it has been used to flash
