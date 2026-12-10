@@ -62,10 +62,17 @@ later Moog releases), and from the project's Discord.
 
 ## Display (needs the main-to-panel link)
 
-The most requested group, on the forum and Discord. All need the main
-processor to send text or values to the panel, so the first step is tracing
-that link and finding or adding a "show this briefly" message, then checking
-free flash in the panel image.
+The most requested group, on the forum and Discord. The link is traced
+(docs/notes.md, "Main-panel link"): the main can push a value under any
+unused id, the panel caches it, and a menu row with a `_D` printf string
+shows it. `probe` tests redraw and calibrates the clock units on hardware.
+
+Plan: an INFO page built from menu data first (BPM and clock source, arp
+division and swing, LFO 1/2 as Hz or division, looping/synced envelopes),
+then a dedicated screen with its own entry point (shortcut, or a brief
+readout while turning RATE). Open: read-only rows, a row whose format
+switches between Hz and a division, decimals (`%f` support?), EG sync
+storage (untraced).
 
 1. **Synced LFO division** (1/4, 1/8T, ...) while turning RATE with SYNC on.
    The division index is already computed (table at 0x3EF890). First user of
@@ -102,3 +109,7 @@ free flash in the panel image.
   show or overwrite values it does not know?).
 - Panel recovery: re-sending stock steps 3 and 4 after a broken panel image.
 - `lfo_slew` with the synth following external MIDI clock.
+- Control-tick load (on hold): how much of the 75 us tick (6,750 cycles at
+  90 MHz) the stock firmware uses. Method: read CPU timer 1 (90 MHz) at the
+  tick interrupt's entry and exit, push the worst case per quarter second
+  to a probe row. Our mods' estimated worst case is ~500 cycles (~7%).

@@ -465,3 +465,158 @@ a separate region) is open, and it matters for brick risk.
   0, 0). The low half of a page's counts word is the records plus any
   template-only fields (PRESET EDIT 1's page number, the SYSEX page's
   extra field).
+- **Main-panel link.** SPI, panel as master, full duplex: every 4-word
+  frame the panel clocks out carries one frame back from the main. Both
+  ends use the same layout and both mark word 0 with bit 15. Idle frames
+  are all zero (or word 0 = 0x7FFF) and are dropped.
+  - Frame: w0 = 0x100 | kind; w1 = id (bits 0-9) | namespace flag (bit 10)
+    | value bit 15 (bit 13) | value bit 31 (bit 14); w2 = value bits
+    16-30; w3 = value bits 0-14. Kinds, panel->main: 0/1 get (int/float),
+    4 set float, 5 set int, 0x7F command (sub-command in w1 low byte, 28
+    entries, jump table 0x3EFA24). Main->panel: 0x81 int value, 0x80 float
+    value. Headers whose high byte is not 1 are routed by w0 & 0x7F through
+    a handler table at 0x11B40 (MIDI-like traffic, not traced). w0 = 0x31B0
+    is a special panel-side case (flag at +0x1484, not traced).
+  - Main side: SPI-B (0x7740) slave, RX FIFO interrupt at 4 words; ISR at
+    0x3ED6A6 (PIE group 6) calls `fn_3e4dd6(link)`, link = *(0x11B02) =
+    0x11C40. It reads one frame into an RX ring at link+0x244, sets
+    link+0x254 (panel alive), and writes the next frame from the TX ring at
+    link+0x24A (or zeros) to SPITXBUF. `fn_3e4fa4` drains the RX ring and
+    dispatches. Set (kinds 4/5): flag 0 -> `fn_3dcb7c(id, value)` on the
+    synth parameter object 0xD080, flag 1 -> `fn_3e26cd` on 0xA900 (a second
+    namespace, not traced). After a set or get the main echoes the
+    resulting value back (`fn_3e4f2d`).
+  - Main send API: `fn_3e4ec7(0x11C40, ACC = value, AR5 = namespace flag,
+    *-SP[1] = id)` queues a 0x81 int frame; `fn_3e4efb` the float version.
+    Dropped silently until the panel has been heard from (link+0x254), but
+    once the link is up, `fn_3e4e8e` WAITS in a loop while the TX ring is
+    full (ring at link+0x24A: +2 size, +3 read index, +4 write index), and
+    the ring drains only as the panel clocks frames. Stock code rarely sends
+    unasked, so it never fills the ring; a mod that streams values must
+    send only when the ring is empty, or the main loop hangs whenever the
+    panel pauses the link (seen on hardware: the first `probe`, 3 frames
+    every 250 ms, froze display, buttons and audio when PRESET was held). 33
+    call sites. `fn_3dcb7c` (parameter set) clamps, stores, applies and
+    reports the value. The arp tick `fn_3dfd53` sends status ids on change
+    only, using shadow copies: 0x106 = arp running (+0x57, shadow +0x0A),
+    0x107 = notes held (+0x49, shadow +0x4A). This is the template for any
+    new readout (BPM etc.).
+  - Panel side: SSI0 sender/receiver at 0x4D1C (waits for a bit-15 word,
+    reads 4, queues RX, then writes its own frame), link object
+    0x20002E2C. Main loop at 0x5908 pops RX frames into `fn_60d4`, which
+    turns 0x80/0x81 frames into ('f'/'i', value) and stores them with
+    `fn_4280` in a 256-entry open-addressed hash cache keyed by id
+    (murmur3 fmix32, 20-byte entries, LRU list at +0x1420, evicts when
+    full; ids 0x200-0x22F, 0x409, 0x5FF and 0x600-0x70F go to fixed slots
+    instead). `fn_522c(out, obj, type, id)` reads the cache and on a miss
+    asks the main for the value (`fn_7654`, a get) and returns not-valid.
+    UI predicates read status this way, e.g. `fn_8c18` = get(0x106) != 0,
+    `fn_8b88` = get(0x107) != 0.
+  - So a value the main pushes under an unused id lands in the panel cache
+    with no panel change. Still open: whether the current page redraws when
+    a cached value changes or only on input (the `probe` patch tests it).
+  - Row rendering (`fn_2510` area, 0x2510-0x29C0) switches on the value
+    string's second character: `_*` option index, `_D` printf with the rest
+    of the string as the format (`fn_7bb6`, e.g. "_D%5d", used by the
+    stock PRESSURE CAL rows), `__` plain
+    "%d", plus `_d`, `_f`, `_p`, `_s` (not traced). The value comes from
+    `fn_986c` = `fn_824a`, the cache getter. The text goes into an 8-byte
+    buffer at sp+0x38 of the row drawer (frame 0x50 from 0x23DC), with live
+    locals at sp+0x40..0x44 read right after: output must stay within 7
+    characters ("%7d" at most; stock rows use "%5d").
+  - **Page descriptor counts, corrected 2026-12-09.** A descriptor is
+    (template, rows << 16 | records, record list), not records/slots. The
+    first `rows` records are the rows (BACK last, if any); the remaining
+    `records - rows` are display-only fields, type 0x269, e.g. the page number
+    in "PRESET EDIT 1._" (id 0x1011; GLOBAL MENU 3 has three). `fn_9148`
+    bounds a record index by `records` (desc +4) and returns list + 20 x i.
+    `panelpatch` used to copy only the rows when it relocated a list, then
+    raised both counts: the page lost its trailing field and the menu read
+    one record past the new list. For PRESET EDIT 1 (ARP RHYTHM link) that
+    record fell at the end of the pgm+arp image (0xF764): erased flash, or
+    zeros, were tolerated ("1._" lost its page number), but any data
+    appended after it (every probe variant) hung the panel, and with it the
+    keys and sound, as soon as PRESET was pressed. Fixed in `panelpatch`
+    (all records copied, new rows inserted before the trailing fields);
+    `tests/test_probe.py` checks every edited page with junk appended.
+  - So a numeric readout row needs only a `_D` string, at most "%7d", with
+    values kept to 7 digits by the sender; `sub37fw.panelpatch` rows take
+    `"format"` and `"width"` in place of `"options"`. Rows are still type 0x270 (editable):
+    turning the encoder on one sends a set, which the main echoes, until the
+    next push overwrites it.
+  - Ids: 0x1F0 and up are already used by the main (a run of `MOV AL,#0x1F0`
+    ... at 0x3DCFB9); `probe` uses 0xF0-0xF1, which neither side mentions.
+    (It moved there from 0x3E0 while the hang above was misread as an id
+    problem; either range should work.)
+- **Timebase.** `fn_3eaa37(0xA040)` (67 callers) returns microseconds as a
+  U32: CPU timer 1 runs free (period 0xFFFFFFFF from `fn_3ed484`, started
+  in `fn_3ea9ad`), and the count is (PRD - TIM) / *(0xA046) + *(0xA042),
+  where 0xA046 holds the timer's cycles per microsecond. `fn_3ea9ad`
+  writes 90.0 x divisor to timer 1's period, so the system clock is 90 MHz,
+  which settles the F2806x question below.
+- **Clock period.** The arp's clock generator (arp +0x24) keeps its period
+  as a U32 at +0x10 (arp +0x34); `fn_3e8aaa` returns it, adjusted by the
+  swing factor at +0x16 (float, 1.0 = none). The arp tick multiplies it by
+  the float at arp +0x64 into +0x20 and divides by (+0x53 + 1) into +0x22.
+  **Measured on hardware 2026-12-09 with `probe` (CLOCK row = arp +0x34):**
+  it is the arp's step period in microseconds, division included. Internal
+  clock, ARP CLOCK DIV 1/16: 15,000,000 / CLOCK = BPM (RATE extremes read
+  7,500,000 and 53,578: 2 and 280 BPM; tapped 60 BPM read ~250,000). At 60
+  BPM, CLOCK DIV 1/4 reads 1,000,000 and 1/8 500,000. Following MIDI clock
+  (Octatrack): 30/60/180 BPM read ~500,000/250,000/83,000 at the default
+  RATE position, with visible jitter (measured tick intervals); at 60 BPM
+  RATE (now the subdivision) spans ~41,500 (one MIDI tick, 1/96) through
+  1,000,000 at 12 o'clock (a quarter) to beyond the probe's 9,999,999 cap.
+  So BPM = 60,000,000 / (CLOCK x steps per quarter); a BPM readout should
+  read the master period before the division instead, and smooth the
+  synced case.
+- **Master clock (traced 2026-12-09).** Object at 0xA00C. +0 (U32) is the
+  quarter-note period in microseconds; +0x13 (U16) is ticks per quarter
+  (24). Internal tempo: `fn_3e8b14(0xA00C, period)` sets +0 and the flag +6
+  (call at 0x3DB49D). MIDI clock: `fn_3e8a36` timestamps each tick (last
+  time +0xC, tick count +0x12), keeps the interval at +0x8 as
+  (previous + latest) / 2, and after 4 ticks sets +0 = +0x13 x +0x8.
+  `fn_3e8a1f` (from the arp tick) derives +0x18 = +0 x float +0x14.
+  Followers (the arp's clock at arp +0x24, the LFOs' sync clocks) are
+  attached by `fn_3e8d06(follower, XAR5 = 0xA00C)`, which stores the master
+  pointer at follower +0. `fn_3e8b42(follower, idx)` takes ticks from the
+  21-entry table at 0x3EF87B (384, 288, 192, 144, 96, 72, 64, 48, 36, 32,
+  24, 18, 16, 12, 9, 8, 6, 4, 3, 2, 1: four bars down to 1/96, quarter in
+  the middle) and `fn_3e8aed` sets follower +0xE = ticks / 24 (float, via
+  the stock float divide `fn_3ecf84`, R0H / R1H) and +0x10 = that x master
+  +0. This matches the probe readings (1 tick = 41,667 us at 60 BPM, 24 =
+  1,000,000). So BPM = 60,000,000 / *(U32)0xA00C for either clock source;
+  the half-and-half average explains the synced jitter. Confirmed on
+  hardware with `probe`: the master period reads ~1,000,000 at 60 BPM from
+  the Octatrack and does not change when RATE (the subdivision) is turned;
+  on internal clock it is steady and matches the panel's RATE scale. Synced,
+  60,000,000 / period wobbles 59.4-60.6 BPM (+-1%), i.e. roughly +-0.4 ms
+  per tick timestamp.
+- **MIDI clock tick path.** `fn_3e0f13`'s caller timestamps with
+  `fn_3eaa37` and calls `fn_3e6b1b`, which (when following clock) calls
+  `fn_3e8a36(0xA00C, time)` at 0x3E6B3E. The timestamp is taken when the
+  main loop processes the tick, not on arrival, which adds to the jitter.
+  `probe` hooks that call for a steady tempo, the standard recipe (a
+  least-squares fit of tick time against tick number, reset on a real
+  change, shown with hysteresis): every 6 ticks it fits the ticks of the
+  last 2 s (at least 24; ring of 256 at 0x13400), and if the last half beat
+  is more than 2% off the shown value twice running it drops the older
+  ticks. Host simulation with +-0.4 ms (and +-0.8 ms) per timestamp: within
+  0.5 BPM of a new tempo in 0.2-0.6 s (about 1 s for 100 -> 101), exact
+  within 2 s, no flicker when steady. Two earlier versions used only the
+  window's end points (4 s span): steady but 4-5 s to follow a change.
+- **Following MIDI clock.** `fn_3e6b98()` (flag at *(0x1146C), then a D080
+  parameter) is the test `fn_3e8a36` makes before writing the master
+  period. Clock can keep arriving while the synth runs on its own tempo
+  (the Octatrack sends clock while stopped), so a tempo readout must check
+  it, not just whether ticks arrive (seen on hardware). The COUNT row confirmed that a menu page redraws
+  on its own when the main pushes a value (about 4 per second here).
+- **Main loop.** `fn_3dfd53` (arp tick) is called from the background loop
+  at 0x3EB24D with XAR4 = arp object, between `fn_3ec6d7` and `fn_3e4ba3`
+  (another panel sender). Panel sends are made from this loop, not from the
+  75 us control tick, so a readout costs nothing there.
+- **Main processor part.** Peripherals at 0x7740 (SPI-B) and USB-like
+  registers at 0x4000 match the TI F2806x (Piccolo, FPU), not the F2833x:
+  the CPU clock is then at most 90 MHz, so the 75 us control tick is about
+  6,750 cycles (not ~11,000 as estimated earlier). Confirmed by the
+  timebase setup (90 cycles per microsecond; see Timebase).

@@ -276,6 +276,23 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   MOD EDIT page a new template, the `SHFT LEN` row and a longer record list,
   all written after the image's end with the page descriptors repointed
   (`sub37fw.panelpatch`, `menu_rows`).
+- `probe` (1.2.0): a test build for the planned INFO display, not a feature.
+  About four times a second the main processor pushes two tempo readings,
+  in tenths of a BPM, to the panel: RAW x10 from the master clock period
+  (exact on the internal clock, jittery when following MIDI clock) and
+  BPMx10, which while the synth follows MIDI clock fits the incoming ticks
+  of the last 2 seconds (a second hook on the MIDI clock tick), restarting
+  the fit when the tempo changes. Both are rows
+  on the CLOCK OPTIONS page (MIDI menu, page 3). Its first version confirmed that a page redraws by
+  itself when a value arrives, and the clock units (docs/notes.md). It sends one frame at a time and only when the
+  link's queue is empty (the stock send routine waits while the queue is
+  full), and keeps each row to 7 characters (the panel prints a row into an
+  8-byte buffer). Building it exposed a `panelpatch` bug that also
+  affected `arp_rhythm`: pages with display-only trailing records (PRESET
+  EDIT 1's page number) lost them, and the menu read one record past the
+  list, which hung the synth on PRESET once anything was appended after
+  it (docs/notes.md). Add it to a build with
+  `--patch patches/probe/probe.json --panel-patch patches/probe/panel_edits.json`.
 - `diag_pwm` (1.2.0): a diagnostic, not for everyday use. KNOB SHIFT + GLIDE
   TIME picks one of the main processor's PWM outputs and blinks it with a
   count code, which is how the output map in docs/notes.md was made.
