@@ -82,27 +82,31 @@ def _append(img: bytearray, data: bytes) -> int:
     return a
 
 
-def _value_string(row: dict) -> tuple[int, bytes]:
-    """(field width, value string) for a row: an option list ("_*" + names
-    joined by '|', shown by index) or a printf format ("_D" + format, the
-    cached value printed with it, e.g. "%6d")."""
+def _value_string(row: dict) -> tuple[int, "bytes | int"]:
+    """(field width, value string) for a row. The value string is one of:
+    - an option list, "_*" + names joined by '|' (from "options"), shown by
+      index: the cached value is the index, without scaling;
+    - a stock option string already in the image ("stock_options": its
+      address; returned as an int), e.g. 0x98BC, the 21 clock divisions;
+    - a printf format ("format"): "%Nd" gives "_D" (the cached value as an
+      integer), "%N.Mf" gives "_f" (as a float; the panel converts an int).
+    The row drawer sprintf()s into an 8-byte stack buffer (sp+0x38 in the
+    drawer near 0x25A0) with live locals right after it, so N <= 7, and the
+    sender must keep values within N characters. Stock rows use "%5d"."""
     if "format" in row:
-        # The renderer sprintf()s into an 8-byte stack buffer (sp+0x38 in the
-        # row drawer near 0x25A0) with live locals right after it, so the
-        # output must stay within 7 characters: one "%Nd" with N <= 7, and
-        # the main side must keep values to N digits. Stock rows use "%5d".
         fmt, width = row["format"], int(row["width"])
-        m = re.fullmatch(r"%([1-7])d", fmt)
+        m = re.fullmatch(r"%([1-7])(?:d|\.([0-5])f)", fmt)
         if not m or width != int(m.group(1)):
             raise PanelPatchError(
-                f"format {fmt!r} must be %Nd with N = width <= 7 (8-byte panel buffer)")
-        return width, b"_D" + fmt.encode()
+                f"format {fmt!r} must be %Nd or %N.Mf with N = width <= 7 (8-byte panel buffer)")
+        return width, (b"_f" if fmt.endswith("f") else b"_D") + fmt.encode()
+    if "stock_options" in row:
+        return int(row["width"]), int(row["stock_options"], 0)
     options = row["options"]
     width = len(options[0])
     if any(len(o) != width or "|" in o or not o.isascii() for o in options):
         raise PanelPatchError("options must be ASCII, without '|', all the same width")
     return width, b"_*" + b"|".join(o.encode() for o in options)
-
 
 def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     page = int(row["page"], 0)
@@ -126,7 +130,9 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     lines[line] = label.ljust(col) + "_" * width
     new_tmpl = _append(img, "\n".join(lines).encode("latin1") + b"\0")
 
-    def string(s: bytes) -> int:
+    def string(s: "bytes | int") -> int:
+        if isinstance(s, int):              # already in the image
+            return s
         if s not in strings:
             strings[s] = _append(img, s + b"\0")
         return strings[s]
@@ -143,7 +149,9 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
 
 
 def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
-    def string(s: bytes) -> int:
+    def string(s: "bytes | int") -> int:
+        if isinstance(s, int):              # already in the image
+            return s
         if s not in strings:
             strings[s] = _append(img, s + b"\0")
         return strings[s]
@@ -203,6 +211,14 @@ def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
 
 def apply(img: bytes, spec: dict) -> bytes:
     img = bytearray(img)
+    for c in spec.get("code", []):          # in-place code edits, stock bytes checked
+        addr, old, new = int(c["addr"], 0), bytes.fromhex(c["old"]), bytes.fromhex(c["new"])
+        if len(old) != len(new):
+            raise PanelPatchError(f"code edit at {addr:#x}: old and new differ in length")
+        if bytes(img[addr:addr + len(old)]) != old:
+            raise PanelPatchError(f"code edit at {addr:#x} ({c.get('label', '')}): "
+                                  f"found {img[addr:addr + len(old)].hex()}, expected {old.hex()}")
+        img[addr:addr + len(new)] = new
     if "option_string" in spec:
         img = bytearray(_append_options(img, spec))
     strings: dict = {}

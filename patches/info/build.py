@@ -1,5 +1,5 @@
-"""Build the display probe: main (C28x) spec probe.json, and a panel-side PROBE
-page as panel_edits.json (applied by sub37fw.panelpatch). Test build only.
+"""Build the INFO page: main (C28x) spec info.json, and the panel-side INFO page
+(linked from PRESET EDIT 2) as panel_edits.json (applied by sub37fw.panelpatch).
 
 Usage:  TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z python build.py
 
@@ -16,19 +16,30 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NAME = "probe"
+NAME = "info"
 BASE_VERSION = "1.2.0"
 TICK_CALL, STOCK_TICK = 0x3EB24D, 0x3DFD53      # main loop -> fn_3dfd53 (arp tick)
 MIDI_CALL, STOCK_MIDI = 0x3E6B3E, 0x3E8A36      # MIDI clock tick -> fn_3e8a36 (master)
 
-# Panel: rows on CLOCK OPTIONS.
-CLOCK_OPTIONS = 0xBB58
-# Two rows on the stock CLOCK OPTIONS page (free lines 5 and 6). A PROBE
-# page linked from PRESET EDIT 2 hung the panel on entering the PRESET menu
-# (even with 7-character rows), so the probe stays off that group for now.
+# Panel code: float frames (kind 0x80) are decoded at 0x6144 by reassembling the
+# 32 bits (fn_904e), converting to an unsigned int and back to float (fn_94a8,
+# then vcvt.f32.u32), which drops any fraction; the stock main only sends whole
+# numbers this way. Keep the bits as they are instead.
+CODE = [
+    {"label": "float frame: raw bits (bl fn_94a8 -> bl fn_904e)", "addr": "0x614e",
+     "old": "03f0abf9", "new": "02f07eff"},
+    {"label": "float frame: no u32 -> f32 conversion (vcvt.f32.u32 s0, s0 -> nop.w)",
+     "addr": "0x615a", "old": "b8ee400a", "new": "aff30080"},
+]
+
+# The INFO page, linked from line 7 of PRESET EDIT 2.
+PARENT_PAGE = 0xBC90
 ROWS = [
-    {"label": "RAW x10:", "format": "%7d", "width": 7, "param": 0xF0, "line": 5},
-    {"label": "BPMx10:", "format": "%7d", "width": 7, "param": 0xF1, "line": 6},
+    {"label": "TEMPO:", "format": "%5.1f", "width": 5, "param": 0xF0},
+    {"label": "CLOCK:", "options": [" INT", "MIDI"], "param": 0xF1},
+    {"label": "ARP DIV:", "stock_options": "0x98bc", "width": 6, "param": 0xF2},
+    {"label": "LFO1 HZ:", "format": "%7.3f", "width": 7, "param": 0xF3},
+    {"label": "LFO2 HZ:", "format": "%7.3f", "width": 7, "param": 0xF4},
 ]
 
 
@@ -53,7 +64,7 @@ def main() -> int:
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--gen_func_subsections=on", "--abi=eabi",
          f"-I{cgt / 'include'}", f"{NAME}.c", "-z", f"{NAME}.cmd",
-         "--entry_point=probe_tick", "--retain=probe_midi_tick", "--rom_model", "--disable_auto_rts",
+         "--entry_point=info_tick", "--retain=info_midi_tick", "--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -78,24 +89,26 @@ def main() -> int:
             start = a
     spec = {
         "name": NAME,
-        "short": "probe",
-        "description": "Display probe (test only): pushes raw and steady BPM x 10 to "
-                       "panel ids 0xF0-0xF1, shown on CLOCK OPTIONS (panel_edits.json)",
+        "short": "info",
+        "description": "INFO page values: TEMPO (steady while following MIDI clock), clock source, "
+                       "arp division (needs the matching panel image, see panel_edits.json)",
         "base_version": BASE_VERSION,
         "blocks": [{"addr": f"{s:#x}", "words": hexwords([mem[a] for a in range(s, e + 1)]),
                     "expect": "reclaimed:sscanf"} for s, e in runs],
         "hooks": [{"label": "arp tick call (main loop -> fn_3dfd53)", "addr": f"{TICK_CALL:#x}",
-                   "old": hexwords(lcr(STOCK_TICK)), "new": hexwords(lcr(sym("probe_tick")))},
+                   "old": hexwords(lcr(STOCK_TICK)), "new": hexwords(lcr(sym("info_tick")))},
                   {"label": "MIDI clock tick (fn_3e6b1b -> fn_3e8a36)", "addr": f"{MIDI_CALL:#x}",
-                   "old": hexwords(lcr(STOCK_MIDI)), "new": hexwords(lcr(sym("probe_midi_tick")))}],
+                   "old": hexwords(lcr(STOCK_MIDI)), "new": hexwords(lcr(sym("info_midi_tick")))}],
     }
     (HERE / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
     panel = {
         "name": NAME, "base_version": BASE_VERSION,
-        "menu_rows": [dict(r, page=f"{CLOCK_OPTIONS:#x}", column=9) for r in ROWS],
+        "code": CODE,
+        "menu_pages": [{"title": "INFO", "rows": ROWS,
+                        "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": "INFO          >>"}}],
     }
     (HERE / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")
-    print(f"{NAME}.json: {hi - lo + 1} words at {lo:#x}-{hi:#x}, tick {sym('probe_tick'):#x}")
+    print(f"{NAME}.json: {hi - lo + 1} words at {lo:#x}-{hi:#x}, tick {sym('info_tick'):#x}")
     return 0
 
 

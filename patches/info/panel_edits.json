@@ -1,0 +1,62 @@
+{
+  "name": "info",
+  "base_version": "1.2.0",
+  "code": [
+    {
+      "label": "float frame: raw bits (bl fn_94a8 -> bl fn_904e)",
+      "addr": "0x614e",
+      "old": "03f0abf9",
+      "new": "02f07eff"
+    },
+    {
+      "label": "float frame: no u32 -> f32 conversion (vcvt.f32.u32 s0, s0 -> nop.w)",
+      "addr": "0x615a",
+      "old": "b8ee400a",
+      "new": "aff30080"
+    }
+  ],
+  "menu_pages": [
+    {
+      "title": "INFO",
+      "rows": [
+        {
+          "label": "TEMPO:",
+          "format": "%5.1f",
+          "width": 5,
+          "param": 240
+        },
+        {
+          "label": "CLOCK:",
+          "options": [
+            " INT",
+            "MIDI"
+          ],
+          "param": 241
+        },
+        {
+          "label": "ARP DIV:",
+          "stock_options": "0x98bc",
+          "width": 6,
+          "param": 242
+        },
+        {
+          "label": "LFO1 HZ:",
+          "format": "%7.3f",
+          "width": 7,
+          "param": 243
+        },
+        {
+          "label": "LFO2 HZ:",
+          "format": "%7.3f",
+          "width": 7,
+          "param": 244
+        }
+      ],
+      "link": {
+        "page": "0xbc90",
+        "line": 7,
+        "label": "INFO          >>"
+      }
+    }
+  ]
+}

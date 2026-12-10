@@ -514,7 +514,8 @@ a separate region) is open, and it matters for brick risk.
     `fn_8b88` = get(0x107) != 0.
   - So a value the main pushes under an unused id lands in the panel cache
     with no panel change. Still open: whether the current page redraws when
-    a cached value changes or only on input (the `probe` patch tests it).
+    a cached value changes or only on input. (It redraws by itself: tested
+    with the `probe`, now `info`.)
   - Row rendering (`fn_2510` area, 0x2510-0x29C0) switches on the value
     string's second character: `_*` option index, `_D` printf with the rest
     of the string as the format (`fn_7bb6`, e.g. "_D%5d", used by the
@@ -539,13 +540,33 @@ a separate region) is open, and it matters for brick risk.
     keys and sound, as soon as PRESET was pressed. Fixed in `panelpatch`
     (all records copied, new rows inserted before the trailing fields);
     `tests/test_probe.py` checks every edited page with junk appended.
+  - **More row types, 2026-12-09.** `_f` (case at 0x2574) reads the value with
+    `fn_8af6`, the float getter: a cached float as is, a cached int
+    converted (signed for 'i', unsigned otherwise); then sprintf with the
+    rest of the string as the format, e.g. "_f%5.1f" (no stock row uses
+    `_f`). On a cache miss the main answers a float get with a 16-bit
+    parameter value converted to float (`fn_3e4f2d`), at most "65535.0"
+    under "%5.1f": 7 characters, so it fits the 8-byte buffer. For ids
+    0xA8-0x1FF other than 256-263 (arp state) the getter `fn_3dcbe0`
+    returns 0 (0x3DCC48), so rows on such ids show 0 until the first push;
+    "%7.3f" is safe there but would not be for a real 16-bit parameter. `_*` prints
+    option number `value` itself (`fn_6ffa` -> `fn_864e` walks the '|'
+    list, bounded), with no 14-bit scaling, so a pushed index shows as is.
+    The main's float frame sender is `fn_3e4efb` (kind 0x80): XAR4 link,
+    R0H value, AL namespace flag, AH id. The 21 clock-division names, in
+    the order of the ticks table at 0x3EF87B, are the stock option string at
+    panel 0x98BC ("4", "2.", "2", "1.", "1", "1/2.", "1T", "1/2", "1/4T.",
+    "1/2T", "1/4", "1/8.", "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T",
+    "1/32", "1/32T", "1/64T"). The arp's current division index is its
+    clock follower's +0xC (arp +0x30), set by `fn_3e8b42` from CLOCK DIV on
+    the internal clock and from RATE when synced.
   - So a numeric readout row needs only a `_D` string, at most "%7d", with
     values kept to 7 digits by the sender; `sub37fw.panelpatch` rows take
     `"format"` and `"width"` in place of `"options"`. Rows are still type 0x270 (editable):
     turning the encoder on one sends a set, which the main echoes, until the
     next push overwrites it.
   - Ids: 0x1F0 and up are already used by the main (a run of `MOV AL,#0x1F0`
-    ... at 0x3DCFB9); `probe` uses 0xF0-0xF1, which neither side mentions.
+    ... at 0x3DCFB9); `info` uses 0xF0-0xF2, which neither side mentions.
     (It moved there from 0x3E0 while the hang above was misread as an id
     problem; either range should work.)
 - **Timebase.** `fn_3eaa37(0xA040)` (67 callers) returns microseconds as a
@@ -596,7 +617,7 @@ a separate region) is open, and it matters for brick risk.
   `fn_3eaa37` and calls `fn_3e6b1b`, which (when following clock) calls
   `fn_3e8a36(0xA00C, time)` at 0x3E6B3E. The timestamp is taken when the
   main loop processes the tick, not on arrival, which adds to the jitter.
-  `probe` hooks that call for a steady tempo, the standard recipe (a
+  `info` (first as `probe`) hooks that call for a steady tempo, the standard recipe (a
   least-squares fit of tick time against tick number, reset on a real
   change, shown with hysteresis): every 6 ticks it fits the ticks of the
   last 2 s (at least 24; ring of 256 at 0x13400), and if the last half beat
@@ -620,3 +641,53 @@ a separate region) is open, and it matters for brick risk.
   the CPU clock is then at most 90 MHz, so the 75 us control tick is about
   6,750 cycles (not ~11,000 as estimated earlier). Confirmed by the
   timebase setup (90 cycles per microsecond; see Timebase).
+- **Arp division has two writers (stock quirk, 2026-12-09).** `fn_3dfd3a(arp =
+  0xA300, idx)` stores idx at arp +0x5A and sets the arp clock follower's
+  division (`fn_3e8b42`). It is called from the CLOCK DIV parameter path
+  (value at synth +0x5DC, at 0x3D948E) and from the tapped/synced RATE path
+  (variable at 0xCA9C, at 0x3D9496); whichever ran last wins. Seen on
+  hardware via INFO: tap tempo on, change the division with RATE, tap
+  tempo off, and the arp keeps the RATE division. To confirm whether the
+  menu's CLOCK DIV then disagrees with what plays, and what a preset reload
+  restores.
+- **LFO rate in Hz.** The generator at LFO +0x24 advances its phase by the
+  U32 at +0x14 each 75 us control tick and wraps at the U32 at +0x18, both
+  following RATE, SYNC and the range, so Hz = 13,333.33 x inc / period in
+  every mode (LFO 1 inc 0xCCE2, period 0xCCE6; LFO 2 0xCD50, 0xCD54; synth object
+  at 0xC4C0). LFO set-up `fn_3eab94` (called for MOD 1 at 0x3DABF4 and MOD
+  2 at 0x3DAC14 with pointers into the synth parameters) keeps them at LFO
+  +0x5E (checked each tick in `fn_3eab53`: zero skips the clock-follower
+  update, so most likely SYNC), +0x60, +0x62 (`fn_3eab3e` doubles the
+  division's ticks when it is 0 and halves them when 2: most likely the
+  range) and +0x66. Synced LFOs set their division through `fn_3eab3e`,
+  which calls `fn_3e8aed` directly (not `fn_3e8b42`), so the follower's
+  +0xC index is not updated; the effective ticks are at follower +0x12 and
+  can fall outside the 21 named values (e.g. 768). Free-running Hz confirmed
+  on hardware: 0.103 to 103.6 Hz (RATE min to max), 1.03 Hz up to about
+  1,036 on the HI range. Synced, `fn_3e7db6(generator, period)` (from
+  `fn_3eab53` when the follower reports, `fn_3e8bab`) writes the
+  follower's period in us into the generator's +0x18, keeps the phase
+  position and leaves the increment alone, so the generator formula does
+  not apply (on hardware the row stopped following RATE). 1,000,000 / the
+  follower's +0x10 gave the right rate (120 BPM, RATE at 12 o'clock: ~2 Hz;
+  HI range: ~4 Hz, so HI halves the ticks, i.e. +0x62 == 2 is HI) but
+  wobbled with the stock tempo estimate; `info` now uses the steady tempo
+  and the effective ticks at follower +0x12: Hz = BPM x 24 / (60 x ticks).
+  `fn_3e8bab` (the follower's step) first checks word +7 of the master
+  (0xA013) and does nothing when it is 0; it is set when the clock runs
+  (MIDI Start, or the arp running). Seen on hardware: after the synth
+  rebooted under a running Octatrack (no Start received), the tempo
+  followed the clock but synced LFOs kept their speed and RATE did not
+  change it. `info` then shows the generator's rate (the one playing).
+  The three range values behind LFO +0x62 are 0 (a hidden low range:
+  division ticks doubled; forum: reachable with CC 76 = 0), 1 normal, 2 HI
+  (ticks halved); free-running, HI is x10 (measured).
+- **Float frames are truncated by the stock panel (2026-12-09).** `fn_60d4`
+  decodes kind 0x80 at 0x6144 with `fn_94a8`, which reassembles the 32 bits
+  (`fn_904e`), converts the float to an unsigned int, and the caller converts
+  that back to float (`vcvt.f32.u32` at 0x615A). Any fraction is dropped
+  (truncated, not rounded): TEMPO showed 154.0 for an Octatrack at 154.6.
+  The stock main only sends whole numbers as floats (replies to float gets,
+  16-bit values), so nothing stock depends on it. `info` patches the call
+  to `bl fn_904e` and the conversion to `nop.w`, keeping the bits as sent
+  (`panelpatch` "code" edits, old bytes checked). First panel code edit.

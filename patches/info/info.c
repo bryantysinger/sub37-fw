@@ -1,36 +1,37 @@
 /*
- * probe: test readout for the panel display (main processor side).
+ * info: values for the INFO page (main processor side).
  *
  * Two hooks:
  *
  * 1. The MIDI clock tick: the call at 0x3E6B3E, fn_3e8a36(0xA00C, now),
  *    which updates the master clock from each incoming 0xF8. After the
- *    stock update, probe_midi_tick() stamps the time of every 24th tick (one
- *    per beat) into a ring of NB beats, and on each beat computes
- *    BPM x 10 = 600,000,000 x k / (time spanned by the last k beats), with k
- *    the fewest beats spanning SPAN_US (all of them until then). The stock
+ *    stock update, info_midi_tick() keeps a steady tempo for display: every
+ *    16th note a least-squares fit of tick time against tick number over the
+ *    last 2 s; a half beat more than 2% off the shown value twice running
+ *    drops the older ticks, so a real change is followed at once. The stock
  *    estimate averages each tick interval only half-and-half with the last,
- *    and the tick is timestamped when the main loop gets to it, so it
- *    wobbles about +-1% (59.4-60.6 at 60 BPM, measured): roughly +-0.4 ms
- *    per timestamp. Over at least 4 s that error stays under 0.06 BPM even
- *    at 280 BPM. The shown value moves only when the estimate is more than
- *    0.7 tenths away from it, so it cannot flicker between neighbours.
- *    A silence longer than 3 s empties the ring.
+ *    timestamped when the main loop gets to the tick, and wobbles about +-1%.
  *
  * 2. The main loop's call to the arp tick (fn_3dfd53 at 0x3EB24D, with the
- *    arp object). About four times a second probe_tick() pushes to the panel
+ *    arp object). About four times a second info_tick() pushes to the panel
  *    (one frame at a time, never waiting; see below):
- *      0xF0  raw BPM x 10 from the master clock period, 600,000,000 /
- *            *(U32 *)0xA00C (quarter note in microseconds; exact on the
- *            internal clock, jittery when following MIDI clock)
- *      0xF1  steady BPM x 10: the beat-window value while the synth follows
- *            MIDI clock and it is arriving (none missing for 3 s), else raw.
- *            (A device may keep sending clock while stopped, so arrival
- *            alone does not mean the synth is following it.)
+ *      0xF0  TEMPO, BPM as a float: the steady value while the synth follows
+ *            MIDI clock (fn_3e6b98) and ticks are arriving, else
+ *            60,000,000 / the master quarter-note period (*(U32 *)0xA00C).
+ *            Capped at 999.9 (the row is "%5.1f": at most 7 characters).
+ *      0xF1  CLOCK source, an option index: 0 INT, 1 MIDI (following).
+ *      0xF2  ARP DIV, an option index 0-20 into the 21 clock divisions
+ *            (ticks table 0x3EF87B; names at panel 0x98BC): the arp clock
+ *            follower's division, arp +0x24 +0xC, set by fn_3e8b42 from
+ *            CLOCK DIV on the internal clock and from RATE when synced.
+ *      0xF3  LFO 1 rate in Hz (float), 0xF4 LFO 2: from the generator when
+ *            free-running, from the steady tempo and the division when
+ *            synced (lfo_hz).
+ *            Capped at 999.999 ("%7.3f").
  *
  * Time comes from the stock timebase fn_3eaa37(0xA040): CPU timer 1 counted
  * in microseconds. Division uses the stock float divide fn_3ecf84 (R0H/R1H).
- * Built for the host too (tests/test_probe.py), with HOST defined.
+ * Built for the host too (tests/test_info.py), with HOST defined.
  */
 
 typedef unsigned int U16;
@@ -161,22 +162,31 @@ U32 tempo_steady(volatile struct tempo_state *s, U32 now)
 typedef void (*tick_fn)(void *);
 typedef void (*mtick_fn)(void *, U32);
 typedef U32 (*now_fn)(void *);
-typedef void (*send_fn)(void *, U32, U16, U16);
+typedef void (*fsend_fn)(void *, float, U16, U16);
+typedef void (*isend_fn)(void *, U32, U16, U16);
+typedef U16 (*pred_fn)(void);
 
+#define LINK            ((void *)0x11C40UL)
 #define ARP_TICK(a)     ((tick_fn)0x3DFD53UL)(a)
 #define MIDI_TICK(m, t) ((mtick_fn)0x3E8A36UL)((m), (t))
 #define NOW()           ((now_fn)0x3EAA37UL)((void *)0xA040UL)
-#define SEND(id, v)     ((send_fn)0x3E4EC7UL)((void *)0x11C40UL, (v), 0, (id))
+/* fn_3e4efb: float value frame (kind 0x80); XAR4 link, R0H value, AL
+ * namespace flag, AH id. fn_3e4ec7: int frame (0x81); XAR4, ACC, AR5, stack. */
+#define SENDF(id, v)    ((fsend_fn)0x3E4EFBUL)(LINK, (v), 0, (id))
+#define SENDI(id, v)    ((isend_fn)0x3E4EC7UL)(LINK, (v), 0, (id))
 #define MASTER_US       (*(volatile U32 *)0xA00CUL)
-typedef U16 (*pred_fn)(void);
+#define MASTER_RUNNING  (*(volatile U16 *)(0xA00CUL + 7u) != 0)
 /* 1 while the synth follows MIDI clock: the test fn_3e8a36 makes before it
- * writes the master period (flag via *(0x1146C), then a D080 parameter). */
+ * writes the master period (flag via *(0x1146C), then a D080 parameter).
+ * Clock can keep arriving while the synth runs on its own tempo (the
+ * Octatrack sends clock while stopped), so arrival alone is not enough. */
 #define FOLLOWING()     (((pred_fn)0x3E6B98UL)() != 0)
 
 #define INTERVAL_US  250000UL
-
-/* The panel prints "_D%7d" into an 8-byte buffer: keep values to 7 digits. */
-#define CAP(v)       ((v) > 9999999UL ? 9999999UL : (v))
+#define NIDS         5u
+#define LFO1         ((volatile U16 *)0xCCAAUL)   /* synth 0xC4C0 +0x7EA */
+#define LFO2         ((volatile U16 *)0xCD18UL)   /* synth +0x858 */
+#define TICK_HZ      13333.333f                   /* control tick, 75 us */
 
 /*
  * The stock send routine waits in a loop while the link's TX ring is full,
@@ -187,53 +197,102 @@ typedef U16 (*pred_fn)(void);
 #define RING        ((volatile U16 *)(0x11C40UL + 0x24AUL))
 #define RING_EMPTY  (RING[3] == RING[4])
 
-struct probe_state { U32 magic; U32 last; U32 seq; U16 pending; };
-#define ST     ((volatile struct probe_state *)0x13F80UL)
-#define MAGIC  0x50524F43UL               /* "PROC" */
+struct info_state { U32 magic; U32 last; U16 next; U16 pad; };
+#define ST     ((volatile struct info_state *)0x13F80UL)
+#define MAGIC  0x494E464FUL               /* "INFO" */
 #define TEMPO  ((volatile struct tempo_state *)0x13400UL)   /* 0x20C words */
 
-void probe_midi_tick(void *master, U32 t)
+void info_midi_tick(void *master, U32 t)
 {
     MIDI_TICK(master, t);
     tempo_tick(TEMPO, t);
 }
 
-static U32 raw_bpm10(void)
+static float bpm(U32 now)
 {
-    U32 us = MASTER_US;
-    return us ? (U32)(FDIV(600000000.0f, (float)us) + 0.5f) : 0;
+    U32 v = FOLLOWING() ? tempo_steady(TEMPO, now) : 0;
+    U32 us;
+    float b;
+
+    if (v)
+        b = 0.1f * (float)v;
+    else {
+        us = MASTER_US;
+        b = us ? FDIV(60000000.0f, (float)us) : 0.0f;
+    }
+    return b > 999.9f ? 999.9f : b;
 }
 
-void probe_tick(void *arp)
+/*
+ * LFO rate in Hz. Free-running: the generator (LFO +0x24) advances its phase
+ * by the U32 at +0x14 each 75 us tick and wraps at the U32 at +0x18 (16-bit
+ * word offsets; +0x16 is the phase), so Hz = 13,333.33 x inc / period
+ * (confirmed: 0.103 to 103.6 Hz, x10 on HI range). Synced (the flag behind
+ * the LFO's +0x5E pointer, which fn_3eab53 checks before using the clock
+ * follower): fn_3e7db6 writes the follower's period into the generator's
+ * +0x18 without touching the increment, so that formula no longer applies.
+ * The follower's period (LFO +0x10, us) tracks the stock tempo estimate and
+ * wobbles with MIDI clock (seen on hardware), so use the steady tempo and
+ * the effective ticks per cycle (follower +0x12, after the range adjustment
+ * in fn_3eab3e: HI halves them): Hz = BPM x 24 / (60 x ticks).
+ * Followers only step while the master clock runs (word +7 of 0xA00C,
+ * checked first in fn_3e8bab; set by MIDI Start or a running arp): when it
+ * is clear, a synced LFO keeps the generator period it had, and RATE
+ * changes the division but not the sound (seen on hardware after the synth
+ * rebooted under a running Octatrack). Then the generator formula is the
+ * rate actually playing: a phase accumulator runs at tick rate x increment
+ * / period whatever units its period is in.
+ */
+static float lfo_hz(volatile U16 *lfo, float bpm)
 {
-    U32 now, v;
-    U16 p;
+    volatile U32 *g = (volatile U32 *)(lfo + 0x24 + 0x14);
+    volatile U16 *sync = *(U16 * volatile *)(lfo + 0x5E);
+    U32 inc, period;
+    U16 ticks;
+    float hz;
+
+    if (sync && *sync && MASTER_RUNNING) {
+        ticks = lfo[0x12];
+        hz = ticks ? FDIV(0.4f * bpm, (float)ticks) : 0.0f;
+    } else {
+        inc = g[0];
+        period = g[2];
+        hz = period ? FDIV(TICK_HZ * (float)inc, (float)period) : 0.0f;
+    }
+    return hz > 999.999f ? 999.999f : hz;
+}
+
+void info_tick(void *arp)
+{
+    volatile U16 *a = (volatile U16 *)arp;
+    U32 now;
+    U16 k, div;
 
     ARP_TICK(arp);
     now = NOW();
     if (ST->magic != MAGIC) {
         ST->magic = MAGIC;
-        ST->seq = 0;
         ST->last = now;
-        ST->pending = 0;
+        ST->next = NIDS;
         return;
     }
     if (now - ST->last >= INTERVAL_US) {
         ST->last = now;
-        ST->seq++;
-        ST->pending = 3;                  /* one bit per id */
+        ST->next = 0;
     }
-    p = ST->pending;
-    if (p == 0 || !RING_EMPTY)
+    k = ST->next;
+    if (k >= NIDS || !RING_EMPTY)
         return;
-    if (p & 1) {
-        ST->pending = p & ~1u;
-        SEND(0xF0, CAP(raw_bpm10()));
-    } else {
-        v = FOLLOWING() ? tempo_steady(TEMPO, now) : 0;
-        ST->pending = 0;
-        SEND(0xF1, CAP(v ? v : raw_bpm10()));
-    }
+    ST->next = k + 1;
+    if (k == 0)
+        SENDF(0xF0, bpm(now));
+    else if (k == 1)
+        SENDI(0xF1, FOLLOWING() ? 1 : 0);
+    else if (k == 2) {
+        div = a[0x24 + 0xC];
+        SENDI(0xF2, div > 20 ? 20 : div);
+    } else
+        SENDF(k == 3 ? 0xF3 : 0xF4, lfo_hz(k == 3 ? LFO1 : LFO2, bpm(now)));
 }
 
 #endif

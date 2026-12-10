@@ -65,22 +65,21 @@ later Moog releases), and from the project's Discord.
 The most requested group, on the forum and Discord. The link is traced
 (docs/notes.md, "Main-panel link"): the main can push a value under any
 unused id, the panel caches it, and a menu row with a `_D` printf string
-shows it. `probe` tests redraw and calibrates the clock units on hardware.
+shows it (`_D` integers, `_f` floats, `_*` option names). Pages redraw by
+themselves when a value arrives (tested).
 
-Plan: an INFO page built from menu data first (BPM and clock source, arp
-division and swing, LFO 1/2 as Hz or division, looping/synced envelopes),
-then a dedicated screen with its own entry point (shortcut, or a brief
-readout while turning RATE). Open: read-only rows, a row whose format
-switches between Hz and a division, decimals (`%f` support?), EG sync
-storage (untraced).
+`info` (built): INFO page off PRESET EDIT 2 with TEMPO, CLOCK source and
+ARP DIV. Next on it: LFO 1/2 (Hz free-running, division name synced; the
+division side is the same follower +0xC and names; Hz needs the free rate
+traced), looping/synced envelopes (EG sync storage untraced), read-only
+rows, and later a dedicated screen or a brief readout while turning RATE.
 
-1. **Synced LFO division** (1/4, 1/8T, ...) while turning RATE with SYNC on.
-   The division index is already computed (table at 0x3EF890). First user of
-   the link.
-2. **BPM** while turning the arp/clock RATE knob.
-3. **Current vs stored value** while turning any knob (as on the Novation
-   Peak). Needs a name and unit format per parameter; the decoded bipolar
-   curves give real units (semitones, ratios).
+## Panel access to hidden features
+
+- **LFO low range.** The LFOs have three ranges (low, normal, HI); the HI
+  RANGE button only toggles normal/HI. Low is reachable by MIDI (CC 76 = 0,
+  per the Moog forum). Idea: hold HI RANGE (or KNOB SHIFT + HI RANGE) to
+  cycle, LED blinking on low. Free-running low-range rates untested.
 
 ## Larger or untraced
 

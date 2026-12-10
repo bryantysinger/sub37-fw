@@ -1,4 +1,5 @@
-"""The display probe's panel page: printf-format rows (`_D` value strings)."""
+"""The INFO page (patches/info): panel page, row value strings, and the steady
+tempo logic built for the host."""
 
 import json
 import struct
@@ -12,26 +13,35 @@ ROOT = Path(__file__).resolve().parents[1]
 STOCK = ROOT / "work" / "extract" / "panel_arm_1.2.0_00000000.bin"
 
 
-def test_probe_rows():
+def test_info_page():
     if not STOCK.exists():
         pytest.skip("no extracted panel image")
     img = STOCK.read_bytes()
-    spec = json.loads((ROOT / "patches" / "probe" / "panel_edits.json").read_text())
+    spec = json.loads((ROOT / "patches" / "info" / "panel_edits.json").read_text())
     out = panelpatch.apply(img, spec)
 
     def s(a):
         return out[a:out.index(b"\0", a)].decode("latin1")
 
-    t, c, r = struct.unpack_from("<3I", out, 0xBB58)           # CLOCK OPTIONS
+    t, c, r = struct.unpack_from("<3I", out, 0xBC90)           # PRESET EDIT 2
+    assert c == 0x60007                                       # 6 rows, 7 records
+    recs = [struct.unpack_from("<5I", out, r + 20 * k) for k in range(7)]
+    assert [f[0] for f in recs] == [0x270] * 5 + [0x16C, 0x269]  # link before the page number
+    lay, lab = struct.unpack_from("<2I", out, recs[5][1])
+    assert lay & 0xFF == 7 and s(lab) == "INFO          >>"
+    page = struct.unpack_from("<2I", out, recs[5][3])[1]
+    t, c, r = struct.unpack_from("<3I", out, page)
     assert c == 0x60006
-    assert s(t).split("\n")[5:7] == ["RAW x10: " + "_" * 7, "BPMx10:  " + "_" * 7]
+    assert s(t).split("\n")[:7] == ["\\iINFO            ", "", "TEMPO:     _____",
+                                    "CLOCK:      ____", "ARP DIV:  ______",
+                                    "LFO1 HZ: _______", "LFO2 HZ: _______"]
     recs = [struct.unpack_from("<5I", out, r + 20 * k) for k in range(6)]
-    assert [f[2] for f in recs] == [0x433, 0x434, 0x43D, 0xF0, 0xF1, 0xFFFF]
-    assert recs[5][0] == 0x172
-    for f in recs[3:5]:
-        lab_lay, lab, val_lay, val = struct.unpack_from("<4I", out, f[1])
-        assert s(val) == "_D%7d" and val_lay >> 16 == 7 and (val_lay >> 8) & 0xFF == 9 * 8
-    assert out[0xBC90:0xBC9C] == img[0xBC90:0xBC9C]            # PRESET EDIT 2 untouched
+    assert [f[2] for f in recs] == [0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xFFFF]
+    vals = [s(struct.unpack_from("<4I", out, f[1])[3]) for f in recs[:3]]
+    assert vals[0] == "_f%5.1f" and vals[1] == "_* INT|MIDI"
+    assert struct.unpack_from("<4I", out, recs[2][1])[3] == 0x98BC   # Moog's division names
+    assert vals[2].count("|") == 20 and "1/16T" in vals[2]
+    assert [s(struct.unpack_from("<4I", out, f[1])[3]) for f in recs[3:5]] == ["_f%7.3f"] * 2
 
 
 def test_format_row_checks():
@@ -39,6 +49,10 @@ def test_format_row_checks():
         panelpatch._value_string({"format": "%d %d", "width": 4})
     with pytest.raises(panelpatch.PanelPatchError):
         panelpatch._value_string({"format": "%10d", "width": 10})
+    with pytest.raises(panelpatch.PanelPatchError):
+        panelpatch._value_string({"format": "%8.1f", "width": 8})
+    assert panelpatch._value_string({"format": "%5.1f", "width": 5}) == (5, b"_f%5.1f")
+    assert panelpatch._value_string({"stock_options": "0x98bc", "width": 6}) == (6, 0x98BC)
     assert panelpatch._value_string({"format": "%3d", "width": 3}) == (3, b"_D%3d")
     assert panelpatch._value_string({"options": ["A", "B"]}) == (1, b"_*A|B")
 
@@ -52,7 +66,7 @@ def test_edited_pages_keep_their_trailing_fields():
         pytest.skip("no extracted panel image")
     img = STOCK.read_bytes()
     out = img
-    for n in ("pgm_sources", "arp_rhythm", "probe"):
+    for n in ("pgm_sources", "arp_rhythm", "info"):
         out = panelpatch.apply(out, json.loads(
             (ROOT / "patches" / n / "panel_edits.json").read_text()))
     out += b"\x5a" * 64                     # anything appended later must not matter
@@ -68,10 +82,10 @@ def test_edited_pages_keep_their_trailing_fields():
         types = [struct.unpack_from("<I", out, r1 + 20 * k)[0] for k in range(recs1)]
         assert set(types) <= {0x16C, 0x172, 0x270, 0x269}, (hex(d), types)
         assert img[r0 + 20 * rows0:r0 + 20 * recs0] == out[r1 + 20 * rows1:r1 + 20 * recs1], hex(d)
-    assert changed >= 4                     # PRESET EDIT 1, MOD BUS 1/2, CLOCK OPTIONS
+    assert changed >= 4                     # PRESET EDIT 1 and 2, MOD BUS 1 and 2
 
 
-# --- steady tempo (tempo_tick in patches/probe/probe.c, built for the host) ---
+# --- steady tempo (tempo_tick in patches/info/info.c, built for the host) ---
 
 import ctypes
 import random
@@ -92,9 +106,9 @@ def tempo_lib(tmp_path_factory):
     cc = shutil.which("cc") or shutil.which("gcc")
     if not cc:
         pytest.skip("no C compiler")
-    so = tmp_path_factory.mktemp("probe") / "probe.so"
+    so = tmp_path_factory.mktemp("info") / "info.so"
     subprocess.run([cc, "-DHOST", "-shared", "-fPIC", "-O1", "-o", str(so),
-                    str(ROOT / "patches" / "probe" / "probe.c")], check=True)
+                    str(ROOT / "patches" / "info" / "info.c")], check=True)
     lib = ctypes.CDLL(str(so))
     lib.tempo_tick.argtypes = [ctypes.POINTER(Tempo), ctypes.c_ulong]
     lib.tempo_steady.argtypes = [ctypes.POINTER(Tempo), ctypes.c_ulong]
@@ -147,3 +161,21 @@ def test_steady_tempo_resets_after_a_gap(tempo_lib):
     t2, out = run_clock(tempo_lib, s, 90.0, 6, t + 10_000_000, 0, rng)
     assert out[0][1] == 0                              # old beats not mixed in
     assert settled(out, 1.5) == {900}
+
+
+def test_float_frames_keep_their_fraction():
+    """The stock panel truncates float frames to whole numbers (154.6 showed as
+    154.0 on hardware); info's code edit keeps the 32 bits as sent."""
+    if not STOCK.exists():
+        pytest.skip("no extracted panel image")
+    import capstone
+    img = STOCK.read_bytes()
+    out = panelpatch.apply(img, json.loads((ROOT / "patches" / "info" / "panel_edits.json").read_text()))
+    md = capstone.Cs(capstone.CS_ARCH_ARM, capstone.CS_MODE_THUMB)
+    dis = [f"{i.mnemonic} {i.op_str}".strip() for i in md.disasm(out[0x6144:0x6162], 0x6144)]
+    assert "bl #0x904e" in dis and "bl #0x94a8" not in dis
+    assert "nop.w" in dis and not any(d.startswith("vcvt") for d in dis)
+    bad = json.loads((ROOT / "patches" / "info" / "panel_edits.json").read_text())
+    bad["code"][0]["old"] = "00000000"
+    with pytest.raises(panelpatch.PanelPatchError):
+        panelpatch.apply(img, bad)
