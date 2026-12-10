@@ -42,11 +42,6 @@ later Moog releases), and from the project's Discord.
   document it; the forum asked for randomize "reachable from the Init
   button", with a degree setting.
 
-- **PING low-pass gate, to test:** PRESET VOL 0, amp EG open, PING to VCA
-  LEVEL (positive) and FILTER AMT. If it works, possibly let a PING bus
-  rest the VCA at 0 by itself, so PRESET VOL can stay at full (an
-  automatic rule for every positive VCA amount was rejected: it would
-  change old presets, silence MOD 1 with the wheel down, and jump at 0).
 - **ARP RHYTHM TIE mode:** hold the note through the rests (restart the
   gate timer on skipped steps) for true 3-3-2 durations.
 - **Mutation probability for SHFTRG** (fixed at 1/8 per step visit, at any
@@ -68,11 +63,12 @@ unused id, the panel caches it, and a menu row with a `_D` printf string
 shows it (`_D` integers, `_f` floats, `_*` option names). Pages redraw by
 themselves when a value arrives (tested).
 
-`info` (built): INFO page off PRESET EDIT 2 with TEMPO, CLOCK source and
-ARP DIV. Next on it: LFO 1/2 (Hz free-running, division name synced; the
-division side is the same follower +0xC and names; Hz needs the free rate
-traced), looping/synced envelopes (EG sync storage untraced), read-only
-rows, and later a dedicated screen or a brief readout while turning RATE.
+`info` (built): INFO page off PRESET EDIT 2 with TEMPO, CLOCK source,
+ARP DIV and LFO 1/2 in Hz; TEMPO is editable in whole BPM and the RATE knob
+snaps to whole BPM. Next on it: fine tempo (tenths) with KNOB SHIFT + RATE,
+LFO rows showing the division name when synced (panel formatter),
+looping/synced envelopes (EG sync storage untraced), and later a dedicated
+screen or a brief readout while turning RATE.
 
 ## Panel access to hidden features
 
@@ -99,6 +95,16 @@ rows, and later a dedicated screen or a brief readout while turning RATE.
 
 - **Allocation registry:** a file recording which patch owns which free
   blocks, call sites and RAM, for people modding in parallel.
+- **Space report:** `sub37fw space` (or a build line) listing each free
+  run with used and free words, flagging overlapping patches, and a test
+  that fails if the everyday build's patches collide. As of 2026-12-10 the
+  everyday build uses 2,384 of about 4,390 C28x words (2,006 free after
+  PING's removal; largest run 453, about 296 with `diag_pwm`); RAM and
+  panel flash have ample room.
+- **More reclaimable code:** before space gets tight (under about 500
+  words), use `analysis/c28x_reach.py` to size code reachable only through
+  stock things we can give up: factory/test routines, assert strings (one
+  word per character), unused features.
 - **Knob dispatcher:** one hook per knob call site shared by several mods,
   when two mods need the same site.
 

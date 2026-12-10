@@ -422,9 +422,9 @@ a separate region) is open, and it matters for brick risk.
   as a float at +0x530 and the velocity, scaled by 1/127, at +0xA6E (on the
   path where AR5 = 0), updates the filter and amp EGs (`fn_3e5b14` with
   +0x6C6 and +0x758), does the KB RESET calls, and on every path calls the
-  VARIANCE routine `fn_3d9d0b` at 0x3D9DF8. `pgm_sources` takes that call
-  (`pgm_note`) to strike PING on both buses (0x13E06/0x13E07), then
-  continues into `fn_3d9d0b`. Each mod bus has a third destination knob
+  VARIANCE routine `fn_3d9d0b` at 0x3D9DF8. `pgm_sources` took that call
+  (`pgm_note`) to strike its PING source on every note, until PING was
+  removed (2026-12-10); the hook point stays useful for per-note work. Each mod bus has a third destination knob
   (MOD n AMT) with a DEST button: OSC 1 WAVE, OSC 2 WAVE, both, VCA LEVEL,
   NOISE LEVEL, the other LFO's RATE, and EG TIME/PGM; the panel's 87-entry
   destination list (table 0xD858, names at 0xC648) is only the EG TIME/PGM
@@ -691,3 +691,23 @@ a separate region) is open, and it matters for brick risk.
   16-bit values), so nothing stock depends on it. `info` patches the call
   to `bl fn_904e` and the conversion to `nop.w`, keeping the bits as sent
   (`panelpatch` "code" edits, old bytes checked). First panel code edit.
+- **ARP RATE and the tempo (2026-12-10).** RATE is parameter 3 (NRPN 403,
+  current value at 0xCAB8, callback 0x3D95C5). Its callback calls
+  `fn_3df7d4(XAR4 = 0xA300, AL = value)` at 0x3D95C2 (value from synth +0x5F8)
+  and 0x3D95CA (from @0xCAB8). `fn_3df7d4` takes segment v>>11 and fraction
+  (v & 2047)/2048, interpolates the period linearly in the float table at
+  0x3EF8E2 (knots 2, 10, 30, 60, 120, 150, 180, 220, 280 BPM, as us), calls
+  `fn_3e8b14(0xA00C, period)` at 0x3DF806 and returns; nothing else. One
+  knob step is up to ~0.055 BPM near the top, so whole BPM can only be hit
+  to within half a step; `info` hooks both calls and sets 60e6/BPM exactly
+  for values that are snapped whole BPM. The knob walker sets RATE at
+  0x3DB98B (`LCR fn_3daf8f`, AL = parameter, AH = value; when synced it
+  sets parameter 13, CLOCK DIV, via the table at 0x3EF890 instead, by the
+  flag at *(0x1146C)). The panel's int and float sets arrive at 0x3E516F
+  and 0x3E518D, both `fn_3dcb7c(XAR4 = 0xD080, AL = id, AH = value)`.
+- **Panel encoder on a menu row** (0x3A82). `_*` rows go to `fn_9228`; `_D`
+  clamps 0..0x3FFF; `p` is percent; the default case at 0x3AE0, which
+  includes `_f`, clamps 0..127 after an int get (truncated) and `fn_96a0`,
+  then `fn_77d6` sends the set. `info` replaces the four bytes at 0x3AE0
+  with a branch to a routine (`panelpatch` "routines") that uses 0x3FFF for
+  `_f` rows, so TEMPO can step past 127.

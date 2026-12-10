@@ -82,6 +82,40 @@ def _append(img: bytearray, data: bytes) -> int:
     return a
 
 
+def thumb_branch(src: int, dst: int, link: bool) -> bytes:
+    """Thumb-2 BL (link) or B.W at src to dst (both halfword aligned)."""
+    off = dst - (src + 4)
+    if off % 2 or not -(1 << 24) <= off < (1 << 24):
+        raise PanelPatchError(f"branch {src:#x} -> {dst:#x} out of range")
+    o = off & 0x1FFFFFF
+    s, i1, i2 = (o >> 24) & 1, (o >> 23) & 1, (o >> 22) & 1
+    j1, j2 = (~(i1 ^ s)) & 1, (~(i2 ^ s)) & 1
+    h1 = 0xF000 | (s << 10) | ((o >> 12) & 0x3FF)
+    h2 = (0xD000 if link else 0x9000) | (j1 << 13) | (j2 << 11) | ((o >> 1) & 0x7FF)
+    return struct.pack("<HH", h1, h2)
+
+
+def _add_routine(img: bytearray, r: dict) -> None:
+    """Append a Thumb routine and divert a stock spot into it. `bytes` is the
+    routine with its branch slots zeroed; each reloc fills one slot with a BL
+    or B.W to a fixed address; `entry` replaces 4 checked bytes at a stock
+    address with a B.W to the routine."""
+    code = bytearray.fromhex(r["bytes"])
+    while len(img) % 4:
+        img += b"\x00"
+    at = len(img)
+    for rel in r.get("relocs", []):
+        k = int(rel["at"])
+        code[k:k + 4] = thumb_branch(at + k, int(rel["target"], 0), rel["kind"] == "bl")
+    img += code
+    e = r["entry"]
+    addr, old = int(e["addr"], 0), bytes.fromhex(e["old"])
+    if len(old) != 4 or bytes(img[addr:addr + 4]) != old:
+        raise PanelPatchError(f"routine entry at {addr:#x} ({r.get('label', '')}): "
+                              f"found {img[addr:addr + 4].hex()}, expected {old.hex()}")
+    img[addr:addr + 4] = thumb_branch(addr, at, False)
+
+
 def _value_string(row: dict) -> tuple[int, "bytes | int"]:
     """(field width, value string) for a row. The value string is one of:
     - an option list, "_*" + names joined by '|' (from "options"), shown by
@@ -226,6 +260,8 @@ def apply(img: bytes, spec: dict) -> bytes:
         _add_menu_row(img, row, strings)
     for page in spec.get("menu_pages", []):
         _add_menu_page(img, page, strings)
+    for r in spec.get("routines", []):
+        _add_routine(img, r)
     return bytes(img)
 
 

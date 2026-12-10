@@ -3,7 +3,7 @@
 
 Usage:  TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z python build.py
 
-Needs hexscan (reclaimed space) in the same build; uses the blocks at 0x3EADC8 and 0x3EB721.
+Needs hexscan (reclaimed space) in the same build; uses the blocks at 0x3EADC8, 0x3EB721 and 0x3EBCBD.
 """
 
 from __future__ import annotations
@@ -20,6 +20,9 @@ NAME = "info"
 BASE_VERSION = "1.2.0"
 TICK_CALL, STOCK_TICK = 0x3EB24D, 0x3DFD53      # main loop -> fn_3dfd53 (arp tick)
 MIDI_CALL, STOCK_MIDI = 0x3E6B3E, 0x3E8A36      # MIDI clock tick -> fn_3e8a36 (master)
+RATE_CALL, STOCK_SETTER = 0x3DB98B, 0x3DAF8F    # RATE knob -> fn_3daf8f (param 3 or 13)
+SET_CALL, STOCK_PSET = 0x3E516F, 0x3DCB7C       # panel int set -> fn_3dcb7c
+APPLY_CALLS, STOCK_APPLY = (0x3D95C2, 0x3D95CA), 0x3DF7D4   # ARP RATE callback -> fn_3df7d4
 
 # Panel code: float frames (kind 0x80) are decoded at 0x6144 by reassembling the
 # 32 bits (fn_904e), converting to an unsigned int and back to float (fn_94a8,
@@ -31,6 +34,41 @@ CODE = [
     {"label": "float frame: no u32 -> f32 conversion (vcvt.f32.u32 s0, s0 -> nop.w)",
      "addr": "0x615a", "old": "b8ee400a", "new": "aff30080"},
 ]
+
+# Panel routine: an encoder turn on a menu row adds to the row's value and
+# clamps it (0x3A82...): 0..16383 for `_D`, but `_f` falls into the default
+# case with 0..127 (0x3AE0), so TEMPO could not be set above 127 BPM. The
+# routine repeats that default case and widens the limit for `_f` rows only.
+# Entered with r6 = the row's item (value string at +0xC), r3 = id, r5 = the
+# UI object; r7 is free here (restored by the caller's pop). Assembled with
+# keystone when this script runs; branch slots are filled by panelpatch.
+ROUTINE_ASM = [
+    "ldr r7, [r6, #0xc]",
+    "ldrsb.w r7, [r7, #1]",       # value string's type character
+    "mov r6, r3",
+    "mov r0, r5",
+    "mov r1, r3",
+    ("bl", "0x986c"),              # the row's value as an int
+    "movs r2, #0x7f",
+    "cmp r7, #0x66",               # 'f'
+    "it eq; movweq r2, #0x3fff",  # (keystone wants the IT block in one piece)
+    ("bw", "0x3bac"),              # the stock clamp and send
+]
+
+
+def routine() -> dict:
+    import keystone
+    ks = keystone.Ks(keystone.KS_ARCH_ARM, keystone.KS_MODE_THUMB)
+    code, relocs = bytearray(), []
+    for line in ROUTINE_ASM:
+        if isinstance(line, tuple):
+            relocs.append({"at": len(code), "kind": line[0], "target": line[1]})
+            code += b"\x00" * 4
+        else:
+            code += bytes(ks.asm(line, 0)[0])
+    return {"label": "encoder on _f rows: 0..16383 (was 0..127)", "bytes": code.hex(),
+            "relocs": relocs, "entry": {"addr": "0x3ae0", "old": "1e462846"}}
+
 
 # The INFO page, linked from line 7 of PRESET EDIT 2.
 PARENT_PAGE = 0xBC90
@@ -64,7 +102,7 @@ def main() -> int:
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--gen_func_subsections=on", "--abi=eabi",
          f"-I{cgt / 'include'}", f"{NAME}.c", "-z", f"{NAME}.cmd",
-         "--entry_point=info_tick", "--retain=info_midi_tick", "--rom_model", "--disable_auto_rts",
+         "--entry_point=info_tick", "--retain=info_midi_tick", "--retain=info_rate_knob", "--retain=info_set", "--retain=info_rate_apply", "--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -98,12 +136,20 @@ def main() -> int:
         "hooks": [{"label": "arp tick call (main loop -> fn_3dfd53)", "addr": f"{TICK_CALL:#x}",
                    "old": hexwords(lcr(STOCK_TICK)), "new": hexwords(lcr(sym("info_tick")))},
                   {"label": "MIDI clock tick (fn_3e6b1b -> fn_3e8a36)", "addr": f"{MIDI_CALL:#x}",
-                   "old": hexwords(lcr(STOCK_MIDI)), "new": hexwords(lcr(sym("info_midi_tick")))}],
+                   "old": hexwords(lcr(STOCK_MIDI)), "new": hexwords(lcr(sym("info_midi_tick")))},
+                  {"label": "ARP RATE knob (walker -> fn_3daf8f)", "addr": f"{RATE_CALL:#x}",
+                   "old": hexwords(lcr(STOCK_SETTER)), "new": hexwords(lcr(sym("info_rate_knob")))},
+                  {"label": "panel int set (dispatcher -> fn_3dcb7c)", "addr": f"{SET_CALL:#x}",
+                   "old": hexwords(lcr(STOCK_PSET)), "new": hexwords(lcr(sym("info_set")))}]
+                 + [{"label": f"ARP RATE callback (fn_3df7d4 call {k + 1})", "addr": f"{a:#x}",
+                     "old": hexwords(lcr(STOCK_APPLY)), "new": hexwords(lcr(sym("info_rate_apply")))}
+                    for k, a in enumerate(APPLY_CALLS)],
     }
     (HERE / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
     panel = {
         "name": NAME, "base_version": BASE_VERSION,
         "code": CODE,
+        "routines": [routine()],
         "menu_pages": [{"title": "INFO", "rows": ROWS,
                         "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": "INFO          >>"}}],
     }

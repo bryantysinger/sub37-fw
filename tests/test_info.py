@@ -179,3 +179,85 @@ def test_float_frames_keep_their_fraction():
     bad["code"][0]["old"] = "00000000"
     with pytest.raises(panelpatch.PanelPatchError):
         panelpatch.apply(img, bad)
+
+
+# --- whole-BPM ARP RATE (rate_bpm / rate_value / whole_bpm in info.c) ---
+
+@pytest.fixture(scope="module")
+def rate_lib(tempo_lib):
+    lib = tempo_lib
+    lib.rate_bpm.argtypes = [ctypes.c_uint]
+    lib.rate_bpm.restype = ctypes.c_float
+    lib.rate_value.argtypes = [ctypes.c_float]
+    lib.rate_value.restype = ctypes.c_uint
+    lib.whole_bpm.argtypes = [ctypes.c_uint, ctypes.POINTER(ctypes.c_uint)]
+    lib.whole_bpm.restype = ctypes.c_uint
+    lib.tenths.argtypes = [ctypes.c_float]
+    lib.tenths.restype = ctypes.c_float
+    lib.exact_bpm.argtypes = [ctypes.c_uint]
+    lib.exact_bpm.restype = ctypes.c_uint
+    return lib
+
+
+def test_rate_mapping_matches_the_stock_table(rate_lib):
+    # the panel's RATE markings: one knot every 2048 steps
+    for v, bpm in ((0, 2), (2048, 10), (4096, 30), (6144, 60), (8192, 120),
+                   (10240, 150), (12288, 180), (14336, 220)):
+        assert abs(rate_lib.rate_bpm(v) - bpm) < 1e-3
+    assert 279.9 < rate_lib.rate_bpm(16383) < 280.0
+
+
+def test_every_whole_bpm_has_a_value(rate_lib):
+    for b in range(2, 281):
+        v = rate_lib.rate_value(b)
+        assert v <= 16383
+        got = rate_lib.rate_bpm(v)
+        assert abs(got - b) < 0.04, (b, v, got)          # half a step; 280 sits past the last value
+        assert f"{got:5.1f}" == f"{b:5.1f}"              # what TEMPO shows
+        assert rate_lib.exact_bpm(v) == b                # ... and applied exactly
+
+
+def test_knob_sweep_snaps_to_each_whole_bpm(rate_lib):
+    cur = ctypes.c_uint(0)
+    seen = []
+    for v in range(0, 16384):
+        out = rate_lib.whole_bpm(v, ctypes.byref(cur))
+        b = round(rate_lib.rate_bpm(out))
+        if not seen or seen[-1] != b:
+            seen.append(b)
+        assert out == rate_lib.rate_value(b)             # stored value is exact
+    assert seen == list(range(2, 281))                   # in order, none skipped
+
+
+def test_noisy_knob_does_not_flicker(rate_lib):
+    rng = random.Random(4)
+    for b in (2, 45, 119, 120, 121, 150, 222, 279):
+        edge = (rate_lib.rate_value(b) + rate_lib.rate_value(b + 0.999)) // 2
+        cur = ctypes.c_uint(0)
+        outs = set()
+        rate_lib.whole_bpm(edge, ctypes.byref(cur))
+        for _ in range(500):                             # +-8 steps of pot noise
+            outs.add(rate_lib.whole_bpm(edge + rng.randint(-8, 8), ctypes.byref(cur)))
+        assert len(outs) == 1, (b, outs)
+
+
+def test_only_snapped_values_get_the_exact_period(rate_lib):
+    snapped = {rate_lib.rate_value(b) for b in range(2, 281)}
+    others = [v for v in range(0, 16384, 7) if v not in snapped]
+    assert all(rate_lib.exact_bpm(v) == 0 for v in others)   # stock interpolation
+    # exact period: 60e6 / BPM in whole microseconds is within 0.0002% of BPM
+    for b in (2, 106, 120, 133, 280):
+        p = round(60e6 / b)
+        assert abs(60e6 / p - b) / b < 2e-6
+
+
+def test_tempo_readout_truncates_to_the_set_bpm(rate_lib):
+    """The panel's encoder edit truncates the shown TEMPO; a whole BPM read
+    back from its exact period (60e6/133 us gives 132.99995) must stay 133."""
+    f32 = lambda x: struct.unpack("f", struct.pack("f", x))[0]
+    raw = [f32(6e7 / f32(round(6e7 / b))) for b in range(2, 281)]
+    assert sum(int(r) != b for r, b in zip(raw, range(2, 281))) > 100   # the bug
+    for b, r in zip(range(2, 281), raw):
+        assert int(rate_lib.tenths(r)) == b and rate_lib.tenths(r) == b
+    for r in (154.6, 99.95, 120.04, 0.0, 999.9):
+        assert f"{rate_lib.tenths(r):5.1f}" == f"{r:5.1f}" or abs(rate_lib.tenths(r) - r) <= 0.05

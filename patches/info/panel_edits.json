@@ -15,6 +15,28 @@
       "new": "aff30080"
     }
   ],
+  "routines": [
+    {
+      "label": "encoder on _f rows: 0..16383 (was 0..127)",
+      "bytes": "f76897f901701e4628461946000000007f22662f08bf43f6ff7200000000",
+      "relocs": [
+        {
+          "at": 12,
+          "kind": "bl",
+          "target": "0x986c"
+        },
+        {
+          "at": 26,
+          "kind": "bw",
+          "target": "0x3bac"
+        }
+      ],
+      "entry": {
+        "addr": "0x3ae0",
+        "old": "1e462846"
+      }
+    }
+  ],
   "menu_pages": [
     {
       "title": "INFO",

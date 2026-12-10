@@ -46,7 +46,7 @@ so they load without slew. Checked on the synth with `measure.lfoslew`
 (fitted time constant within 1% of the design at every rate and shape) and
 `measure.presetslew` (stored values read back from presets).
 
-A third mod, `pgm_sources`, adds three programmable mod sources to the MOD 1
+A third mod, `pgm_sources`, adds two programmable mod sources to the MOD 1
 and MOD 2 EDIT menus (PGM SRC, after KB TRACK), for a bus with SOURCE set to
 F.EG/PGM:
 
@@ -57,16 +57,6 @@ F.EG/PGM:
   the preset (also NRPN 433 for MOD 1 and 458 for MOD 2). Shortening the
   loop keeps the steps past its end, so lengthening it brings them back.
 - `RND.WALK`: a random walk; each step moves up to a quarter of the range.
-- `PING`: a vactrol-style strike on every note, for low-pass-gate sounds.
-  It rises in about a millisecond by the note's velocity (added to what is
-  left of the last strike, so fast notes build up), then falls fast and
-  tails off slowly; harder notes ring longer. The bus's RATE sets the decay:
-  one LFO cycle takes it from full down to a tenth, so the slow end of RATE
-  gives seconds and the fast end milliseconds, and SYNC ties it to tempo.
-  Output 0 to 1. Slew softens the strike. On the synth it shapes the filter
-  well (FILTER AMT); VCA LEVEL as a destination is too shallow to close the
-  amplifier, so for now set the amp EG to attack 0, sustain 0 and a decay
-  near PING's. Driving the VCA from PING directly is on the roadmap.
 
 SHFTRG and RND.WALK step once per cycle of the bus's RATE (or clock division with SYNC
 on), output -1 to +1, take that bus's slew, and are saved with presets.
@@ -260,7 +250,7 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   settings in the reserved preset parameters 34 and 54 (docs/notes.md).
   `build.py --ram` builds the earlier variant (`lfo_slew_ram.json`) that
   keeps them in RAM instead: global, not saved, off at power-up.
-- `pgm_sources` (1.2.0): the three PGM sources described above. Needs
+- `pgm_sources` (1.2.0): the two PGM sources described above. Needs
   `hexscan` and `lfo_slew`, plus a panel edit applied with `--panel-patch`:
 
   ```
@@ -284,8 +274,7 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   While following MIDI clock the tempo is a least-squares fit over the last
   2 seconds of clock ticks, restarted when the tempo changes, so it settles
   within about a second and does not flicker; the stock estimate wobbles
-  about +-1%. Uses two blocks of the
-  space `hexscan` frees:
+  about +-1%.
 
   ```
   sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
@@ -300,8 +289,15 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
       --panel-patch patches/info/panel_edits.json -o out
   ```
 
-  The rows are ordinary menu rows, so the encoder can "edit" them; the
-  value it sends is ignored and the next update restores the readout. It
+  TEMPO also sets the tempo: on the internal clock the menu encoder steps
+  it in whole BPM (2 to 280); while following MIDI clock it is ignored.
+  The ARP RATE knob snaps to whole BPM too, with hysteresis so a resting
+  knob does not flicker between two values, and a snapped value runs at
+  exactly 60,000,000 / BPM us (the stock table interpolation is off by up
+  to 0.03 BPM). That holds wherever RATE is set, so presets and MIDI land
+  on the same exact tempi. The other rows are readouts: the encoder's value
+  is ignored and the next update restores them. Uses three blocks of the
+  freed space and a small panel routine that lets `_f` rows go past 127. It
   began as `probe`, a test build that established the display link (see
   docs/notes.md, including a `panelpatch` bug it exposed in `arp_rhythm`'s
   PRESET EDIT 1 edit, now fixed).

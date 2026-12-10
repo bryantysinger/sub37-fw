@@ -29,6 +29,23 @@
  *            synced (lfo_hz).
  *            Capped at 999.999 ("%7.3f").
  *
+ * 3. Whole-BPM tempo (internal clock). ARP RATE is parameter 3; its callback
+ *    (0x3D95C5) maps the 14-bit value to the master period through 8 linear
+ *    segments of the float table at 0x3EF8E2 (2, 10, 30, 60, 120, 150, 180,
+ *    220, 280 BPM at each eighth of the travel; fn_3df7d4). The RATE knob's
+ *    setter call (0x3DB98B, shared with the synced path, which sets CLOCK DIV,
+ *    parameter 13) goes through info_rate_knob(), which snaps parameter 3 to
+ *    the value of the nearest whole BPM, holding the current one until the
+ *    knob is HYS steps past its zone, so pot noise cannot flicker between
+ *    two. The stored value is the snapped one, so presets keep it.
+ *    Snapped values give an exact master period: ARP RATE's callback calls
+ *    (0x3D95C2, 0x3D95CA) go through info_rate_apply(), which sets 60,000,000
+ *    / BPM us for them (preset recall and MIDI included) and leaves every
+ *    other value to the stock interpolation.
+ *    The panel's set path (0x3E516F, fn_3dcb7c) goes through info_set():
+ *    "set 0xF0 = n" (the encoder on the TEMPO row) sets parameter 3 to the
+ *    value for n BPM through the stock setter, on the internal clock only.
+ *
  * Time comes from the stock timebase fn_3eaa37(0xA040): CPU timer 1 counted
  * in microseconds. Division uses the stock float divide fn_3ecf84 (R0H/R1H).
  * Built for the host too (tests/test_info.py), with HOST defined.
@@ -149,6 +166,75 @@ void tempo_tick(volatile struct tempo_state *s, U32 t)
         s->shown = (U32)(est + 0.5f);
 }
 
+#define HYS              12u          /* knob steps past a whole BPM's zone */
+#ifdef HOST
+static const float rate_tab[9] = { 30000000.0f, 6000000.0f, 2000000.0f, 1000000.0f,
+    500000.0f, 400000.0f, 333333.34f, 272727.28f, 214285.72f };
+#define RATE_TAB         rate_tab
+#else
+#define RATE_TAB         ((const volatile float *)0x3EF8E2UL)      /* 9 periods, us */
+#endif
+
+/* Tempo of ARP RATE value v (0..16383): the stock fn_3df7d4 mapping. */
+float rate_bpm(U16 v)
+{
+    U16 i = v >> 11;
+    float p = RATE_TAB[i] + (RATE_TAB[i + 1] - RATE_TAB[i]) * (float)(v & 2047u) * (1.0f / 2048.0f);
+    return FDIV(60000000.0f, p);
+}
+
+/* ARP RATE value whose tempo is bpm (the inverse, rounded to a step). */
+U16 rate_value(float bpm)
+{
+    float p = FDIV(60000000.0f, bpm), f;
+    U16 i;
+
+    for (i = 0; i < 7u && p < RATE_TAB[i + 1]; i++)
+        ;
+    f = FDIV(RATE_TAB[i] - p, RATE_TAB[i] - RATE_TAB[i + 1]);
+    if (f < 0.0f)
+        f = 0.0f;
+    f = (float)i * 2048.0f + f * 2048.0f + 0.5f;
+    return f > 16383.0f ? 16383u : (U16)f;
+}
+
+/* Snap ARP RATE value v to the value of a whole BPM; *cur is the current
+ * whole BPM (0 = none) and is updated. */
+U16 whole_bpm(U16 v, volatile U16 *cur)
+{
+    U16 b = (U16)(rate_bpm(v) + 0.5f), c = *cur;
+
+    if (b < 2u)
+        b = 2u;
+    if (b > 280u)
+        b = 280u;
+    if (c && c != b && v + HYS > rate_value((float)c - 0.5f) && v < rate_value((float)c + 0.5f) + HYS)
+        b = c;                                    /* still near the current one */
+    *cur = b;
+    return rate_value((float)b);
+}
+
+/* b rounded to tenths, with whole numbers exact. The panel's encoder edit
+ * starts from the shown value truncated to an integer, so 132.99995 (an
+ * exact 60e6/133 us period read back) must arrive as 133.0, or up does
+ * nothing and down skips 132. No division: the RTS divide may not be exact. */
+float tenths(float b)
+{
+    U32 t = (U32)(b * 10.0f + 0.5f);
+
+    return (float)(t / 10u) + 0.1f * (float)(t % 10u);
+}
+
+/* Whole BPM whose snapped value is exactly v, else 0. Such values give an
+ * exact master period (60,000,000 / BPM us) instead of the table's
+ * interpolation, which can only come within half a step (up to ~0.03 BPM). */
+U16 exact_bpm(U16 v)
+{
+    U16 b = (U16)(rate_bpm(v) + 0.5f);
+
+    return (b >= 2u && b <= 280u && rate_value((float)b) == v) ? b : 0u;
+}
+
 /* Steady BPM x 10 at time now, or 0 when MIDI clock is not arriving. */
 U32 tempo_steady(volatile struct tempo_state *s, U32 now)
 {
@@ -183,6 +269,12 @@ typedef U16 (*pred_fn)(void);
 #define FOLLOWING()     (((pred_fn)0x3E6B98UL)() != 0)
 
 #define INTERVAL_US  250000UL
+
+typedef void (*setter_fn)(U16, U16, void *);
+typedef void (*pset_fn)(void *, U16, U16);
+#define SETTER(i, v, o)  ((setter_fn)0x3DAF8FUL)((i), (v), (o))   /* AL, AH, XAR4 */
+#define PSET(o, i, v)    ((pset_fn)0x3DCB7CUL)((o), (i), (v))     /* XAR4, AL, AH */
+#define P_RATE           3u
 #define NIDS         5u
 #define LFO1         ((volatile U16 *)0xCCAAUL)   /* synth 0xC4C0 +0x7EA */
 #define LFO2         ((volatile U16 *)0xCD18UL)   /* synth +0x858 */
@@ -197,7 +289,7 @@ typedef U16 (*pred_fn)(void);
 #define RING        ((volatile U16 *)(0x11C40UL + 0x24AUL))
 #define RING_EMPTY  (RING[3] == RING[4])
 
-struct info_state { U32 magic; U32 last; U16 next; U16 pad; };
+struct info_state { U32 magic; U32 last; U16 next; U16 bpm; };   /* bpm: snapped tempo, 0 = none */
 #define ST     ((volatile struct info_state *)0x13F80UL)
 #define MAGIC  0x494E464FUL               /* "INFO" */
 #define TEMPO  ((volatile struct tempo_state *)0x13400UL)   /* 0x20C words */
@@ -262,6 +354,46 @@ static float lfo_hz(volatile U16 *lfo, float bpm)
     return hz > 999.999f ? 999.999f : hz;
 }
 
+/* ARP RATE's callback calls fn_3df7d4(AL = value) at 0x3D95C2 and 0x3D95CA;
+ * it only interpolates the period and calls fn_3e8b14(0xA00C, period). */
+typedef void (*rapply_fn)(U16);
+typedef void (*mset_fn)(void *, U32);
+void info_rate_apply(U16 v)
+{
+    U16 b = exact_bpm(v);
+
+    if (b)
+        ((mset_fn)0x3E8B14UL)((void *)0xA00CUL, (U32)(FDIV(60000000.0f, (float)b) + 0.5f));
+    else
+        ((rapply_fn)0x3DF7D4UL)(v);
+}
+
+/* The RATE knob's setter call (0x3DB98B): AL = parameter, AH = value. */
+void info_rate_knob(U16 index, U16 value, void *obj)
+{
+    if (index == P_RATE)
+        value = whole_bpm(value, &ST->bpm);
+    SETTER(index, value, obj);
+}
+
+/* The panel's set (0x3E516F): XAR4 = 0xD080, AL = id, AH = value. */
+void info_set(void *obj, U16 id, U16 value)
+{
+    if (id != 0xF0) {
+        PSET(obj, id, value);
+        return;
+    }
+    if (!FOLLOWING()) {
+        if (value < 2u)
+            value = 2u;
+        if (value > 280u)
+            value = 280u;
+        ST->bpm = value;
+        PSET(obj, P_RATE, rate_value((float)value));
+    }
+    ST->next = 0;                                 /* show the result now */
+}
+
 void info_tick(void *arp)
 {
     volatile U16 *a = (volatile U16 *)arp;
@@ -274,6 +406,7 @@ void info_tick(void *arp)
         ST->magic = MAGIC;
         ST->last = now;
         ST->next = NIDS;
+        ST->bpm = 0;
         return;
     }
     if (now - ST->last >= INTERVAL_US) {
@@ -285,7 +418,7 @@ void info_tick(void *arp)
         return;
     ST->next = k + 1;
     if (k == 0)
-        SENDF(0xF0, bpm(now));
+        SENDF(0xF0, tenths(bpm(now)));
     else if (k == 1)
         SENDI(0xF1, FOLLOWING() ? 1 : 0);
     else if (k == 2) {

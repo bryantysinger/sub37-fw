@@ -6,14 +6,6 @@
  *                  new random value with probability 1/8 as it plays
  *   14  RND.WALK   each step moves a random amount, up to 1/4 of the full
  *                  range, from the last one (reflected at the ends)
- *   15  PING       a vactrol-style strike on every note: a ~1 ms rise by the
- *                  note's velocity toward 1, added to what is left of the
- *                  last strike, then a hyperbolic fall dg/dt = -k g^2 (fast,
- *                  then a long tail; harder strikes ring longer). One cycle
- *                  of the bus's RATE is the time from 1 down to 0.1, so RATE
- *                  sets the decay (and SYNC ties it to tempo). Output 0..1.
- *                  With FILTER AMT and MOD AMT -> VCA LEVEL on the same bus
- *                  it acts as a low-pass gate.
  *
  * SHFTRG is modelled on Music Thing Modular's Turing Machine, a shift-
  * register random looping sequencer. Its length is a per-bus preset
@@ -52,7 +44,7 @@
  * the modulation uses the value as is.
  *
  * Wiring: the source switch fn_3da088 jumps through a 12-entry table for
- * values 1-12. The patch moves the table here with three more entries; each
+ * values 1-12. The patch moves the table here with two more entries; each
  * new entry is a stub (pgm_sources_stubs.asm) that loads the bus number and
  * the case and branches to pgm_source(), whose float result returns straight
  * to fn_3da088's caller, as the stock cases do.
@@ -70,16 +62,12 @@
 #define GEN_INC         0x14u
 #define GEN_PHASE       0x16u
 #define GEN_PERIOD      0x18u
-#define MAGIC           0x50474D32UL                /* "PGM2" */
+#define MAGIC           0x50474D33UL                /* "PGM3": layout changed */
 #define STEPS           32
 #define IDX_LEN1        33u                         /* reserved preset parameters */
 #define IDX_LEN2        58u
 #define CASE_SHFTRG     13u
 #define CASE_WALK       14u
-#define CASE_PING       15u
-#define OFS_VELOCITY    0xA6Eu                      /* synth: last note's velocity, 0..1 float */
-#define PING_ATTACK     0.072f                      /* 1 - exp(-1/(1 ms * 13.33 kHz)) */
-#define PING_K          9.0f                        /* 1 -> 0.1 in one period: 1/0.1 - 1 */
 
 /* Current value of parameter idx: word 4-5 of its 10-word entry in the
  * parameter table at 0x11440 points to it. Overridable for host tests. */
@@ -109,7 +97,7 @@ static float recip(float d)
 #endif
 
 #ifndef STATE_ADDR
-#define STATE_ADDR 0x13E00UL                        /* 166 words; free RAM */
+#define STATE_ADDR 0x13E00UL                        /* 150 words; free RAM */
 #endif
 
 struct bus_state {
@@ -119,14 +107,11 @@ struct bus_state {
     U32 phase;
     U16 pos;
     U16 primed;
-    float ping_target;                              /* PING: level the rise heads for */
-    U16 ping_rise;                                  /* PING: rising */
 };
 struct pgm_state {
     U32 magic;
     U32 seed;
     U16 reset[2];                                   /* set by pgm_kbr1/2 (stubs.asm) */
-    U16 ping[2];                                    /* set by pgm_note (stubs.asm) */
     struct bus_state bus[2];
 };
 #define ST (*(volatile struct pgm_state *)STATE_ADDR)
@@ -146,8 +131,6 @@ static void init(void)
     ST.seed = 0x1D872B41UL;
     ST.reset[0] = 0;
     ST.reset[1] = 0;
-    ST.ping[0] = 0;
-    ST.ping[1] = 0;
     for (b = 0; b < 2; b++) {
         for (i = 0; i < STEPS; i++)
             ST.bus[b].step[i] = 0.0f;
@@ -156,8 +139,6 @@ static void init(void)
         ST.bus[b].phase = 0;
         ST.bus[b].pos = 0;
         ST.bus[b].primed = 0;
-        ST.bus[b].ping_target = 0.0f;
-        ST.bus[b].ping_rise = 0;
     }
     ST.magic = MAGIC;
 }
@@ -211,36 +192,11 @@ float pgm_source(unsigned int bus, unsigned int which, void *obj)
         init();
     bus &= 1u;
     bs = &ST.bus[bus];
-    ((volatile U16 *)obj)[OFS_BIPOLAR + bus] = (which == CASE_PING) ? 0u : 1u;
+    ((volatile U16 *)obj)[OFS_BIPOLAR + bus] = 1u;
     gen = (volatile U16 *)obj + (bus ? OFS_GEN2 : OFS_GEN1);
     inc = *(volatile U32 *)(gen + GEN_INC);
     period = *(volatile U32 *)(gen + GEN_PERIOD);
 
-    if (which == CASE_PING) {
-        float g = bs->out;
-        if (ST.ping[bus]) {                         /* a note: strike */
-            float v = *(volatile float *)((volatile U16 *)obj + OFS_VELOCITY);
-            ST.ping[bus] = 0;
-            if (v < 0.05f) v = 0.05f;
-            if (v > 1.0f) v = 1.0f;
-            bs->ping_target = g + v * (1.0f - g);
-            bs->ping_rise = 1;
-        }
-        if (bs->ping_rise) {
-            g += PING_ATTACK * (bs->ping_target - g);
-            if (g >= bs->ping_target - 0.002f) {
-                g = bs->ping_target;
-                bs->ping_rise = 0;
-            }
-        } else if (period != 0) {
-            g -= PING_K * (float)inc * RECIP((float)period) * g * g;
-            if (g < 0.0f)
-                g = 0.0f;
-        }
-        bs->out = g;
-        bs->primed = 0;                             /* other sources restart cleanly */
-        goto slew;
-    }
 
     bs->phase += inc;
     if (ST.reset[bus]) {                            /* KB RESET on a new note */
@@ -261,7 +217,6 @@ float pgm_source(unsigned int bus, unsigned int which, void *obj)
         step(bs, which, bus);
     }
 
-slew:
     s = (SLEW.magic == SLEW_MAGIC) ? SLEW.s[bus] : 0.0f;
     if (s <= 0.0f || period == 0) {
         bs->y = bs->out;
