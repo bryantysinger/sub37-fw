@@ -40,6 +40,7 @@ updated.
 from __future__ import annotations
 
 import json
+import re
 import struct
 from pathlib import Path
 
@@ -64,6 +65,11 @@ REC_VALUE = 0x270                       # record type of an editable value
 REC_HANDLER = 0x903600
 REC_LINK = 0x16C                        # record type of a submenu link
 REC_BACK = 0x172                        # record type of (BACK)<<
+# A page descriptor is (template, rows << 16 | records, record list). The
+# first `rows` records are the page's rows (BACK last, if any); the remaining
+# `records - rows` are display-only fields (type 0x269, e.g. the page number
+# in "PRESET EDIT 1._", id 0x1011), and the menu code reads all `records`.
+# An edit must copy them all and insert new rows before them.
 NO_PARAM = 0xFFFF
 BACK_ITEM = 0xB0C4                      # stock "(BACK)<<" item (1.2.0), line 7
 
@@ -76,6 +82,28 @@ def _append(img: bytearray, data: bytes) -> int:
     return a
 
 
+def _value_string(row: dict) -> tuple[int, bytes]:
+    """(field width, value string) for a row: an option list ("_*" + names
+    joined by '|', shown by index) or a printf format ("_D" + format, the
+    cached value printed with it, e.g. "%6d")."""
+    if "format" in row:
+        # The renderer sprintf()s into an 8-byte stack buffer (sp+0x38 in the
+        # row drawer near 0x25A0) with live locals right after it, so the
+        # output must stay within 7 characters: one "%Nd" with N <= 7, and
+        # the main side must keep values to N digits. Stock rows use "%5d".
+        fmt, width = row["format"], int(row["width"])
+        m = re.fullmatch(r"%([1-7])d", fmt)
+        if not m or width != int(m.group(1)):
+            raise PanelPatchError(
+                f"format {fmt!r} must be %Nd with N = width <= 7 (8-byte panel buffer)")
+        return width, b"_D" + fmt.encode()
+    options = row["options"]
+    width = len(options[0])
+    if any(len(o) != width or "|" in o or not o.isascii() for o in options):
+        raise PanelPatchError("options must be ASCII, without '|', all the same width")
+    return width, b"_*" + b"|".join(o.encode() for o in options)
+
+
 def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     page = int(row["page"], 0)
     tmpl, counts, recs = struct.unpack_from("<3I", img, page)
@@ -86,11 +114,9 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     if last[2] != NO_PARAM:
         raise PanelPatchError(f"page {page:#x}: last record is not BACK")
 
-    label, options, line = row["label"], row["options"], int(row["line"])
+    label, line = row["label"], int(row["line"])
     col, param = int(row["column"]), int(row["param"])
-    width = len(options[0])
-    if any(len(o) != width or "|" in o or not o.isascii() for o in options):
-        raise PanelPatchError("options must be ASCII, without '|', all the same width")
+    width, value = _value_string(row)
     if col < len(label) or col + width > 16:
         raise PanelPatchError("row does not fit in 16 columns")
 
@@ -106,12 +132,13 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
         return strings[s]
 
     lab = string(label.encode())
-    opt = string(b"_*" + b"|".join(o.encode() for o in options))
+    opt = string(value)
     item = _append(img, struct.pack("<4I", len(label) << 16 | line, lab,
                                     width << 16 | (col * 8) << 8 | line, opt))
-    old = bytes(img[recs:recs + REC_SIZE * n])
+    old = bytes(img[recs:recs + REC_SIZE * (counts & 0xFFFF)])
     new = struct.pack("<5I", REC_VALUE, item, param, 0, REC_HANDLER)
-    new_recs = _append(img, old[:-REC_SIZE] + new + old[-REC_SIZE:])
+    k = REC_SIZE * (n - 1)                  # before BACK; trailing fields kept
+    new_recs = _append(img, old[:k] + new + old[k:])
     struct.pack_into("<3I", img, page, new_tmpl, counts + 0x10001, new_recs)
 
 
@@ -130,16 +157,14 @@ def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
     lines = ["\\i" + page["title"].ljust(16)[:16], ""]
     recs = b""
     for n, row in enumerate(rows):
-        line, label, options = 2 + n, row["label"], row["options"]
-        width = len(options[0])
+        line, label = 2 + n, row["label"]
+        width, value = _value_string(row)
         col = int(row.get("column", 16 - width))
-        if any(len(o) != width or "|" in o or not o.isascii() for o in options):
-            raise PanelPatchError("options must be ASCII, without '|', all the same width")
         if col < len(label) or col + width > 16:
             raise PanelPatchError(f"row {label!r} does not fit in 16 columns")
         lines.append(label.ljust(col) + "_" * width)
         lab = string(label.encode())
-        opt = string(b"_*" + b"|".join(o.encode() for o in options))
+        opt = string(value)
         item = _append(img, struct.pack("<4I", len(label) << 16 | line, lab,
                                         width << 16 | (col * 8) << 8 | line, opt))
         recs += struct.pack("<5I", REC_VALUE, item, int(row["param"]), 0, REC_HANDLER)
@@ -169,8 +194,10 @@ def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
         raise PanelPatchError("link label is longer than 16 characters")
     item = _append(img, struct.pack("<2I", 16 << 16 | line, string(label)))
     pair = _append(img, struct.pack("<2I", 1, desc))
-    old = bytes(img[precs:precs + REC_SIZE * pn])
-    new_recs = _append(img, old + struct.pack("<5I", REC_LINK, item, NO_PARAM, pair, 0))
+    old = bytes(img[precs:precs + REC_SIZE * (pcounts & 0xFFFF)])
+    k = REC_SIZE * pn                       # after the rows; trailing fields kept
+    new_recs = _append(img, old[:k] + struct.pack("<5I", REC_LINK, item, NO_PARAM, pair, 0)
+                       + old[k:])
     struct.pack_into("<3I", img, parent, ptmpl, pcounts + 0x10001, new_recs)
 
 
