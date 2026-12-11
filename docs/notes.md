@@ -758,8 +758,12 @@ a separate region) is open, and it matters for brick risk.
   0x56-0x58 MOD 1 HI RANGE, SYNC, KB RESET; 0x59-0x5B the same for MOD 2;
   0x5C HARD SYNC; 0x5D OSC KB RESET; 0x5E/0x5F MOD 1/2 DEST; 0x60-0x69
   presets 1-10; 0x6A/0x6C MOD 1/2 OSC; 0x6E KB CTRL; 0x6F DUO MODE; 261
-  PANEL. GLOBAL, MIDI, the MOD CONTROLLERS buttons and the menu buttons
-  never reach the main (the panel handles them). Combinations: KNOB SHIFT
+  PANEL. GLOBAL and MIDI sent no event (the panel handles them). Not
+  checked: the MOD 1/2 CONTROLLERS buttons (they leave the page, and the
+  count was not read on return) and the menu buttons. Handled but not
+  matched to a button: 0x6B and 0x6D, which sit between MOD 1 OSC (0x6A)
+  and MOD 2 OSC (0x6C) and after it, so likely MOD 1/2 CONTROLLERS. 0x38-
+  0x44 and 0x48-0x4B share an empty handler. Combinations: KNOB SHIFT
   held + MUTE runs the randomize patch; BANK held changes ARP RANGE
   left/right, BACK/FORTH, INVERT and LATCH (into the arp/sequencer object,
   likely sequencer editing) and OCTAVE UP/DOWN; OCTAVE UP + DOWN together
