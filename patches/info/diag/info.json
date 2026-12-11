@@ -1,0 +1,67 @@
+{
+  "name": "info",
+  "short": "info",
+  "description": "DIAGNOSTIC: TIMING page values: TEMPO (steady while following MIDI clock), clock source, arp division (needs the matching panel image, see panel_edits.json); CLOCK and ARP DIV show the last button event",
+  "base_version": "1.2.0",
+  "blocks": [
+    {
+      "addr": "0x3eadc8",
+      "words": "b2bd aabd fe02 86a4 8ba9 28a9 4d53 28a8 5445 0fc2 6007 b2a9 8f2d c6c0 03d2 0fa4 690d 28a9 4d53 28a8 5445 d008 be00 1ec2 2be2 2bea 2bf2 2bfa c292 b2d2 2901 5603 01ea 07a2 8aa9 d00c b294 92ea 9c01 1ba9 0100 6704 92ea 9c01 6f02 9a00 96ea 1be2 0100 6702 0ae2 0af2 92f2 5206 ffe8 008d 92e2 5203 ffe8 0089 d008 2bf2 0692 613c 92e2 520c 6939 92ea 9cf3 90ff 5603 01a9 07a2 8aa9 d00c b2a9 0394 bda9 0f12 7700 7700 7700 76fe cf84 e68b 0001 e802 6c78 e808 68c0 3e67 d008 e284 0192 d008 e720 0040 e284 0292 e801 e519 e5a0 e80e b851 e6a4 0000 e700 0089 7700 e694 0008 ad14 650a 92fa 56b1 01fa 6107 d008 0200 56bf 0de2 1e92 2bfa be02 2901 6f02 de01 92a6 54e2 6712 5218 68fb 93ea 9fa6 9dff 91ff 5603 01a8 07a2 8aa9 d00c b2a9 0394 8f1e 8480 0fa4 69ec 8aa2 92a6 767e ae90 76fe cf84 e6cf 0001 e802 5df0 e80d e100 3e67 d10a d008 e203 009a e284 0192 d008 e720 0042 0692 6111 e801 f999 e809 9999 e694 000a ad14 6209 e805 f999 e809 9999 e694 000a ad14 6309 e88f c000 7700 e68a 0000 d008 e203 0092 fe82 86be 8bbe 0006 0000 b2bd aabd 59a9 2901 86a4 a2bd e203 04bd e203 05bd e203 06bd 92ea 9cff 90ff 5603 01a9 07a2 8aa9 92a1 9cff 0ea9 bda9 0f12 7700 7700 7700 d00c e68b 0001 8294 e84f c00c e590 92ea 9cff 90ff 80a9 92a1 6118 88a1 2901 de81 b512 00a6 5603 01a7 07a2 8aa9 d00c a2a9 0394 bda9 0f16 7700 92a7 9cff 90ff e68b 000a 80a9 e710 0080 0ea1 bda9 0f16 7700 7700 7700 76fe cf84 e68b 0009 3e67 92ea e591 9cff 90ff e6cf 000b 80a9 92a1 6127 88a1 d500 2901 de81 b520 00a6 5603 01a7 07a2 8aa9 d00c a2a9 0394 bda9 0f1a 0ea5 bda9 0f26 7700 92a7 9cff e68b 0012 e68b 002d 90ff e720 012d e720 0016 e700 016a 80a9 e741 3775 dd01 e710 0149 76fe cf84 e6cf 0008 e6cf 0019 3e67 e2af 06be e2af 05be e2af 04be 82be 86be 8bbe 0006 b2bd aabd a2bd e203 04bd fe02 5ba9 86a4 767e bcbe e88f c000 7700 e68e 0000 7700 7700 bfa1 0f12 92c2 9641 92a1 5202 6807 1ba1 0118 6905 8d40 0118 6f02 d102 9241 6121 8841 0ea1 0fa6 611d 9241 0ea9 bda9 0f12 7700 7700 7700 7700 e68b 0004 7700 e8af c020 767e b7a7 9b0c 95a3 54a8 670a e88f c020 767e b7a7 9b0c 95a9 55a3 6902 5941 0ea1 bda9 0f12 7700 7700 7700 79c2 e68b 0000 767e b7a7 fe82 e2af 04be 82be 86be 8bbe 0006",
+      "expect": "reclaimed:sscanf"
+    },
+    {
+      "addr": "0x3eb722",
+      "words": "b2bd aabd fe02 76fd fd53 3e67 76fe aa37 8f00 a040 3e67 8f01 3f80 1ea6 28a9 464f 28a8 494e 0fc4 605b 06a6 8f01 3f82 03c4 8f03 d090 0fa4 6807 8f41 3f82 8f01 3f84 c2c5 2bc4 8f01 3f84 80c4 92a7 5205 675a 8f01 1e8e 2baa 0ec4 8f01 1e8d 27c4 0fab 6051 9a01 8f01 3f84 94a7 96c4 92a7 6130 5201 6122 5202 611b 5203 6004 8d80 ccaa 6f03 8d80 cd18 5203 56b1 f3a1 56b0 f4a1 06a6 767e b851 8aa2 767e b807 93a1 76fe 4efb 9a00 8f01 1c40 3e67 6f2c 56bf f241 8f01 3f87 6f05 56bf f141 8f01 3f86 0ec4 76fe 4ec7 d500 8f01 1c40 3e67 6f1b 06a6 767e b851 767e bd21 9bf0 6fe2 8f41 3f80 8f01 3f82 1ec5 76c1 3f84 c2c4 8f41 3f86 7681 3f85 8f01 3f87 56bf 05c7 2bc6 2bc5 2bc4 fe82 86be 8bbe 0006 b2bd fe02 e6cf 0001 76fe cf84 e802 6320 e80f 0e00 3e67 d100 be06 2901 9a01 94a1 80a9 8f3e f8e2 5603 01a7 5601 00a4 e2af 01c4 e694 0008 ad14 6304 59a7 000e fff0 5603 01a1 8f3e f8e2 8f7e f8e2 5601 00a4 9a01 94a1 5603 01a9 5601 00a5 e2af 01c4 76fe cf84 e320 41c5 e2af 02c4 e720 0051 3e67 0ea1 bda9 0f16 7700 7700 7700 e820 0000 e68b 000a e851 4003 e851 4010 7700 e710 00c0 e802 33fa e88f c000 e80f e002 e694 0010 ad14 6504 28a9 3fff 6f07 e68e 0000 7700 7700 bfa9 0f12 fe82 8bbe 0006 d05e c494 83a4 06a6 dd38 6106 92c6 6104 f5a9 a013 6014 c4c5 06e5 6125 bda6 0f1a bda9 0f16 7700 e802 3280 e80a aaa8 e68b 0012 e68b 0009 e700 0080 6f23 d012 5894 92a0 767e bd9e 5200 610c 3b01 85a9 bda9 0f12 7700 7700 7700 7700 e689 0000 0006 92a0 6003 e590 6f10 0ea0 bda9 0f1a 7700 e801 f661 e80e 6669 e700 0008 e68b 0011 76fe cf84 3e67 e802 23c9 e80f ff81 e697 0008 0006 b2bd 76fe 6b98 8ba9 3e67 5200 6108 b2a9 8f01 3400 767e bdd6 ff58 6016 bfa9 a00c ff58 6003 e590 6f1d bda9 0f12 7700 7700 7700 76fe cf84 e68b 0001 e802 6320 e80f 0e00 3e67 6f0e bda9 0f16 7700 7700 7700 e801 ee60 e68b 0009 e80e 6668 e700 0040 e802 23c9 e80f ccd1 8bbe e697 0008 0006",
+      "expect": "reclaimed:sscanf"
+    },
+    {
+      "addr": "0x3ebcbe",
+      "words": "88a9 93a6 ffda 80a8 2901 8f3e f8e2 8f7e f8e2 5603 01a7 5601 00a4 9a01 94a7 5603 01a9 5601 00a5 cca6 07ff 0ea9 bda9 0f1a 7700 e2af 01c5 e2af 00c4 e720 0008 e68b 0011 7700 e700 0008 76fe cf84 e84e 8001 e2af 00c4 e710 0009 e802 6320 e80f 0e00 3e67 0006 b2bd 52f0 aabd 59a8 86a4 6026 76fe 6b98 3e67 5200 601d 92a1 5202 6807 1ba1 0118 6905 8d40 0118 6f02 d102 0ea1 bda9 0f12 7700 7700 8f01 3f85 79c4 e68b 0000 767e b7a7 93a9 76fd cb7c 8aa2 9a03 3e67 8f01 3f84 2bc4 6f04 76fd cb7c 3e67 86be 8bbe 0006 e850 4800 7700 e88f c000 7700 e68a 0000 7700 7700 bfa6 0f12 020a 1ea7 0200 a3a6 f61f 5617 00a7 bdab 0f16 0200 a3a6 f61f 5617 00a7 bda9 0f1a 7700 7700 e801 ee60 e80e 6668 e68b 0012 e68b 0009 e700 0080 7700 e710 0040 0006 b2bd aabd 5aa9 767e bcbe e88f c000 7700 e68e 0000 7700 7700 bfa1 0f12 92a1 5202 6815 1ba1 0118 6612 0ea1 bda9 0f12 7700 7700 7700 7700 e68b 0000 767e b7a7 88a9 0ea2 0fa6 6003 92a1 6f02 9a00 86be 8bbe 0006 b2bd 59a9 767e bd4d 5200 6006 76fd f7d4 92a1 3e67 6f1c 0ea9 bda9 0f12 7700 7700 7700 76fe cf84 e68b 0001 e802 6320 e80f 0e00 3e67 e88f c000 7700 e68a 0000 76fe 8b14 8f00 a00c bfa9 0f12 3e67 8bbe 0006 80a9 8f7e f87b d400 be14 2baa 0ea7 27c5 0fab 6005 9a01 94a4 ff5c 0006 dd01 dc01 000e fff6 88a7 ff20 0300 0fa6 6004 28a9 ffea 0006 88a7 ff20 0240 0fa6 6004 28a9 ffe9 0006 9a00 0006 b2bd 5203 aabd 59a9 86a4 6007 92a8 8f01 3f85 767e af1a 93a9 76fd af8f 92a1 8aa2 3e67 86be 8bbe 0006 1ea6 28a9 4d53 28a8 5445 0fc4 6007 06a6 8f6d c6c0 03d4 0fa5 6903 0200 0006 d008 0694 0006 b2bd 76fe 8a36 8ba9 3e67 8f01 3400 b2a9 767e adc8 8bbe 0006 7681 3f86 8f41 3f87 76fd be1b 96c6 0ac5 3e67 0006",
+      "expect": "reclaimed:sscanf"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "arp tick call (main loop -> fn_3dfd53)",
+      "addr": "0x3eb24d",
+      "old": "767d fd53",
+      "new": "767e b722"
+    },
+    {
+      "label": "MIDI clock tick (fn_3e6b1b -> fn_3e8a36)",
+      "addr": "0x3e6b3e",
+      "old": "767e 8a36",
+      "new": "767e bde8"
+    },
+    {
+      "label": "ARP RATE knob (walker -> fn_3daf8f)",
+      "addr": "0x3db98b",
+      "old": "767d af8f",
+      "new": "767e bdc2"
+    },
+    {
+      "label": "panel int set (dispatcher -> fn_3dcb7c)",
+      "addr": "0x3e516f",
+      "old": "767d cb7c",
+      "new": "767e bcf0"
+    },
+    {
+      "label": "ARP RATE callback (fn_3df7d4 call 1)",
+      "addr": "0x3d95c2",
+      "old": "767d f7d4",
+      "new": "767e bd76"
+    },
+    {
+      "label": "ARP RATE callback (fn_3df7d4 call 2)",
+      "addr": "0x3d95ca",
+      "old": "767d f7d4",
+      "new": "767e bd76"
+    },
+    {
+      "label": "button event queue -> dispatcher fn_3dbe1b (diagnostic)",
+      "addr": "0x3dc58f",
+      "old": "767d be1b",
+      "new": "767e bdf4"
+    }
+  ]
+}

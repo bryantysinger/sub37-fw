@@ -728,3 +728,53 @@ a separate region) is open, and it matters for brick risk.
   rows (the LFOs) itself with "%7.3f", "%7.2f" or "%7.1f" by the integer
   part, the way the stock path does: `fn_8850` (float to double in r0:r1),
   the double stored at the drawer's [sp], `fn_7bb6(display, sp+0x38, fmt)`.
+- **Buttons (2026-12-11).** Front-panel button events arrive in a 16-entry
+  queue at 0x11E95; `fn_3dc586` hands each nonzero code to the dispatcher
+  `fn_3dbe1b(AL = code, XAR4 = synth object)` (call at 0x3DC58F), which
+  jumps through the table at 0x3EF984 for codes 0x20-0x6F (0x38-0x44 and
+  0x48-0x4B share an empty handler) and handles 1, 2 and 257-261 itself.
+  Each handler tests its button object (synth + 0x259E + 0x38 per code) with
+  the library: `fn_3ed721` -> `fn_3e668b` (new press; arms a deadline at
+  object +0x12 = now + the hold time at +0x14), `fn_3ed71e` -> `fn_3e6676`
+  (released after a press), `fn_3ed74a` (currently held, for combinations).
+  The library's held-past-deadline test `fn_3e6717` is reached only through
+  an uncalled wrapper at 0x3ED724; long presses are hand-built per handler:
+  code 0x47 times press to release against 0.5 s (short: toggles parameter
+  4; in tap mode it feeds tap tempo, `fn_3db428`), another path starts a
+  0.75 s timer (synth +0x0A, parameter 0x97). Combinations seen: 0x27 with
+  0x2B held (0x2B toggles KNOB SHIFT) runs the randomize patch `fn_3da86d`;
+  0x20, 0x45, 0x46, 0x4C, 0x4D and 0x4F test whether 0x50 is held; 0x20 also
+  tests an object at synth +0x1C3C outside the table. `info`'s --diag build
+  shows the last code and an event count on the TIMING page to map codes to
+  buttons.
+- **Button codes (mapped on hardware 2026-12-11, `info --diag`).** Every
+  button sends one event on press and one on release. 1/2 OCTAVE UP/DOWN;
+  0x20 OSC 1, 0x21 SUB, 0x29 OSC 2, 0x28 NOISE, 0x36 FDBK/EXT mixer on/off;
+  0x22-0x26 filter EG MULTITRIG, RESET, SYNC, LOOP, LATCH; 0x37, 0x2C-0x2F
+  amp EG MULTI-TRIG, RESET, SYNC, LOOP, LATCH; 0x27 MUTE; 0x2A FILTER
+  SLOPE; 0x2B KNOB SHIFT; 0x30-0x35 presets 11-16; 0x45/0x46 ARP RANGE
+  left/right; 0x47 ARP SYNC; 0x4C BACK/FORTH, 0x4D INVERT, 0x4E ON, 0x4F
+  LATCH; 0x50 BANK; 0x51-0x55 glide ON, LEGATO, GATED, TYPE, OSC;
+  0x56-0x58 MOD 1 HI RANGE, SYNC, KB RESET; 0x59-0x5B the same for MOD 2;
+  0x5C HARD SYNC; 0x5D OSC KB RESET; 0x5E/0x5F MOD 1/2 DEST; 0x60-0x69
+  presets 1-10; 0x6A/0x6C MOD 1/2 OSC; 0x6E KB CTRL; 0x6F DUO MODE; 261
+  PANEL. GLOBAL, MIDI, the MOD CONTROLLERS buttons and the menu buttons
+  never reach the main (the panel handles them). Combinations: KNOB SHIFT
+  held + MUTE runs the randomize patch; BANK held changes ARP RANGE
+  left/right, BACK/FORTH, INVERT and LATCH (into the arp/sequencer object,
+  likely sequencer editing) and OCTAVE UP/DOWN; OCTAVE UP + DOWN together
+  start a 0.75 s timer and set parameter 0x97. (Corrects the entry above:
+  the BANK and 0x1C3C tests are in the OCTAVE handlers, codes 1 and 2, not
+  in 0x20's.)
+- **HI RANGE and the LFO range LEDs.** Handlers 0x56 (0x3DC066) and 0x59
+  (0x3DC02C) act on a new press: range = UI copy (0xD080 + 0x9B / +0x9C) > 1
+  ? 1 : 2, set as parameter 0x18 / 0x31 (current values 0xCA81 / 0xCA82;
+  0 slow, 1 normal, 2 HI). The range callbacks (`fn_3d92e0`, `fn_3d90f8`)
+  set the LED with `fn_3dad10(0xD080, id, on)`, a bit in the LED bitmap at
+  0xD080 + 0x3E (id 0x12 MOD 1, 0x1D MOD 2), on for HI only. KNOB SHIFT's
+  blink instead uses an LED object's own timer (`fn_3e6890(led + 2, 333334
+  us)`, which for a panel LED sends the period to the panel). The button
+  queue `fn_3dc586` has two callers: the UI tick `fn_3dc895` (0x3DC9BB),
+  called every main-loop pass from 0x3EB246, and `fn_3dc59a` (0x3DC5A8),
+  run only at start-up and on some UI changes. `lfo_range` polls holds and
+  blinks at the first; hooked at the second, holds never fired.

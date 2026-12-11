@@ -72,10 +72,8 @@ screen or a brief readout while turning RATE.
 
 ## Panel access to hidden features
 
-- **LFO low range.** The LFOs have three ranges (low, normal, HI); the HI
-  RANGE button only toggles normal/HI. Low is reachable by MIDI (CC 76 = 0,
-  per the Moog forum). Idea: hold HI RANGE (or KNOB SHIFT + HI RANGE) to
-  cycle, LED blinking on low. Free-running low-range rates untested.
+- **LFO low range** (built: `lfo_range`). Hold HI RANGE 0.5 s toggles the
+  slow range; the LED blinks while slow; leaving slow lands on normal.
 
 ## Larger or untraced
 

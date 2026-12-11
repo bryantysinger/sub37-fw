@@ -64,7 +64,8 @@ ROUTINE_ASM = [
 #   that when an LFO is synced and following the clock, and its rate in Hz
 #   otherwise, so one row per LFO shows whichever applies. The `_*` drawer
 #   fn_6ffa draws it from a stack copy of the item pointing at DIV_NAMES,
-#   Moog's 21 names (stock 0x98BC, 6 wide) padded to the row's 7, so a name
+#   Moog's 21 names (stock 0x98BC, 6 wide) and "8" and "4." for the
+#   slow range's doubled 4 and 2., padded to the row's 7, so a name
 #   covers the whole field: drawn 6 wide one column right, the template's
 #   first '_' stayed on screen (seen on hardware).
 # - A 7-wide row ("%7.3f": the LFO rates) shows at most 4 significant digits
@@ -76,7 +77,9 @@ ROUTINE_ASM = [
 # Both custom paths leave through the drawer's exit at 0x29C0, which restores
 # r4-r10 from the stack, so r7 is free there. Data is reached PC-relative.
 DIV_NAMES = ["4", "2.", "2", "1.", "1", "1/2.", "1T", "1/2", "1/4T.", "1/2T", "1/4", "1/8.",
-             "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64T"]
+             "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64T",
+             "8", "4."]        # past Moog's 21: the slow range's doubled 4 and 2.
+LAST_DIV = len(DIV_NAMES) - 1
 DIV_ASM = [
     "mov r1, r4",
     "mov r0, sl",
@@ -110,8 +113,8 @@ DIV_ASM = [
     "vcvt.u32.f32 s0, s0",
     "vmov r3, s0",
     "subs r3, #1",
-    "cmp r3, #20",
-    "it hi; movhi r3, #20",
+    f"cmp r3, #{LAST_DIV}",
+    f"it hi; movhi r3, #{LAST_DIV}",
     "sub sp, #16",
     "str.w r8, [sp]",              # fn_6ffa's fifth argument
     "ldr r0, [r6]",
@@ -177,6 +180,13 @@ def routine(asm=ROUTINE_ASM, label="encoder on _f rows: 0..16383 (was 0..127)",
 
 # The TIMING page, linked from line 7 of PRESET EDIT 2.
 PARENT_PAGE = 0xBC90
+# --diag: a test build that shows the last button event code and the number
+# of events in place of CLOCK and ARP DIV, to map codes to buttons. Written
+# to diag/ so the normal build is untouched.
+DIAG_ROWS = {0xF1: {"label": "BUTTON:", "format": "%4d", "width": 4, "param": 0xF1},
+             0xF2: {"label": "EVENTS:", "format": "%5d", "width": 5, "param": 0xF2}}
+BTN_CALL, STOCK_BTN = 0x3DC58F, 0x3DBE1B          # event queue -> button dispatcher
+
 ROWS = [
     {"label": "TEMPO:", "format": "%5.1f", "width": 5, "param": 0xF0},
     {"label": "CLOCK:", "options": [" INT", "MIDI"], "param": 0xF1},
@@ -201,13 +211,16 @@ def lcr(addr: int) -> list[int]:
 
 
 def main() -> int:
+    diag = "--diag" in sys.argv[1:]
+    out = HERE / "diag" if diag else HERE
+    out.mkdir(exist_ok=True)
     cgt = os.environ.get("TI_CGT_C2000")
     if not cgt:
         sys.exit("set TI_CGT_C2000 to the TI C2000 code generation tools directory")
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--gen_func_subsections=on", "--abi=eabi",
-         f"-I{cgt / 'include'}", f"{NAME}.c", "-z", f"{NAME}.cmd",
-         "--entry_point=info_tick", "--retain=info_midi_tick", "--retain=info_rate_knob", "--retain=info_set", "--retain=info_rate_apply", "--rom_model", "--disable_auto_rts",
+         f"-I{cgt / 'include'}"] + (["-DDIAG"] if diag else []) + [f"{NAME}.c", "-z", f"{NAME}.cmd",
+         "--entry_point=info_tick", "--retain=info_midi_tick", "--retain=info_rate_knob", "--retain=info_set", "--retain=info_rate_apply"] + (["--retain=info_btn"] if diag else []) + ["--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -250,17 +263,22 @@ def main() -> int:
                      "old": hexwords(lcr(STOCK_APPLY)), "new": hexwords(lcr(sym("info_rate_apply")))}
                     for k, a in enumerate(APPLY_CALLS)],
     }
-    (HERE / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
+    if diag:
+        spec["description"] = "DIAGNOSTIC: " + spec["description"] + "; CLOCK and ARP DIV show the last button event"
+        spec["hooks"].append({"label": "button event queue -> dispatcher fn_3dbe1b (diagnostic)",
+                              "addr": f"{BTN_CALL:#x}", "old": hexwords(lcr(STOCK_BTN)),
+                              "new": hexwords(lcr(sym("info_btn")))})
+    (out / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
     panel = {
         "name": NAME, "base_version": BASE_VERSION,
         "code": CODE,
         "routines": [routine(),
                      routine(DIV_ASM, "_f rows: division names for negative values, 4 significant digits on 7-wide rows",
                              ("0x2574", "21465046"))],
-        "menu_pages": [{"title": "TIMING", "rows": ROWS,
+        "menu_pages": [{"title": "TIMING", "rows": [DIAG_ROWS.get(r["param"], r) if diag else r for r in ROWS],
                         "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": "TIMING        >>"}}],
     }
-    (HERE / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")
+    (out / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")
     print(f"{NAME}.json: {hi - lo + 1} words at {lo:#x}-{hi:#x}, tick {sym('info_tick'):#x}")
     return 0
 

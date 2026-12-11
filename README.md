@@ -250,6 +250,14 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   settings in the reserved preset parameters 34 and 54 (docs/notes.md).
   `build.py --ram` builds the earlier variant (`lfo_slew_ram.json`) that
   keeps them in RAM instead: global, not saved, off at power-up.
+- `lfo_range` (1.2.0): panel access to the LFOs' slow range. Each LFO has
+  three ranges, but stock HI RANGE only toggles normal and HI; the slow one
+  is MIDI-only (CC 76 = 0). Hold MOD 1 or MOD 2 HI RANGE for half a second
+  to turn slow on (it switches while you hold); hold again, or press
+  briefly, to go back to normal.
+  The HI RANGE LED blinks while slow. A short press toggles normal and HI
+  as before, on release instead of press. The range is the stock parameter,
+  so it is saved with presets. Needs `hexscan`.
 - `pgm_sources` (1.2.0): the two PGM sources described above. Needs
   `hexscan` and `lfo_slew`, plus a panel edit applied with `--panel-patch`:
 
@@ -273,7 +281,8 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   synth's own menus) and LFO1/LFO2: the rate in Hz when free-running (at
   most 4 significant digits and 3 decimals: 0.333, 6.847, 12.35, 123.5),
   the division name (such as 1/8 or 1/4T) when synced and following the
-  clock.
+  clock, including 8 and 4. (dotted 4 bars), which only the slow range
+  (`lfo_range`) reaches.
   A small panel routine draws the names. The main processor pushes the
   values about four times a second.
   While following MIDI clock the tempo is a least-squares fit over the last
@@ -286,6 +295,7 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
       --patch patches/hexscan/hexscan.json \
       --patch patches/knob_latch/knob_latch.json \
       --patch patches/lfo_slew/lfo_slew.json \
+      --patch patches/lfo_range/lfo_range.json \
       --patch patches/pgm_sources/pgm_sources.json \
       --patch patches/arp_rhythm/arp_rhythm.json \
       --patch patches/info/info.json \

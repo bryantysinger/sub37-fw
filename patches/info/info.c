@@ -250,9 +250,11 @@ static const U16 div_ticks[21] = { 384, 288, 192, 144, 96, 72, 64, 48, 36, 32, 2
 
 /* Panel code for a synced LFO running at `ticks` per cycle: -(k + 1) for
  * division k, so the row shows its name; 0 when no division has exactly
- * those ticks (the hidden low range doubles them past 4 bars), and the row
- * shows Hz. The effective ticks are used, so HI range (halved) names the
- * division actually playing. */
+ * those ticks, and the row shows Hz. The effective ticks are used, so HI
+ * range (halved) and the slow range (doubled) name the division actually
+ * playing. Past the stock 21, 21 = 8 bars (768, "4" doubled) and 22 =
+ * dotted 4 bars (576, "2." doubled), which only the slow range reaches;
+ * the panel routine has names for them. */
 int div_code(U16 ticks)
 {
     U16 k;
@@ -260,6 +262,10 @@ int div_code(U16 ticks)
     for (k = 0; k < 21u; k++)
         if (DIV_TICKS[k] == ticks)
             return -(int)(k + 1u);
+    if (ticks == 768u)
+        return -22;
+    if (ticks == 576u)
+        return -23;
     return 0;
 }
 
@@ -317,7 +323,8 @@ typedef void (*pset_fn)(void *, U16, U16);
 #define RING        ((volatile U16 *)(0x11C40UL + 0x24AUL))
 #define RING_EMPTY  (RING[3] == RING[4])
 
-struct info_state { U32 magic; U32 last; U16 next; U16 bpm; };   /* bpm: snapped tempo, 0 = none */
+struct info_state { U32 magic; U32 last; U16 next; U16 bpm;      /* bpm: snapped tempo, 0 = none */
+                   U16 btn; U16 btn_n; };                        /* DIAG: last button event, count */
 #define ST     ((volatile struct info_state *)0x13F80UL)
 #define MAGIC  0x494E464FUL               /* "INFO" */
 #define TEMPO  ((volatile struct tempo_state *)0x13400UL)   /* 0x20C words */
@@ -426,6 +433,21 @@ void info_set(void *obj, U16 id, U16 value)
     ST->next = 0;                                 /* show the result now */
 }
 
+#ifdef DIAG
+/* Diagnostic build (build.py --diag): the button event queue's call to the
+ * dispatcher fn_3dbe1b (0x3DC58F, AL = event code 0x20-0x6F or a special
+ * code, XAR4 = the synth object) comes here first, so the TIMING page can
+ * show the last code and how many events arrived (press and release each
+ * queue one, if the panel sends both). */
+typedef void (*btn_fn)(U16, void *);
+void info_btn(U16 code, void *obj)
+{
+    ST->btn = code;
+    ST->btn_n++;
+    ((btn_fn)0x3DBE1BUL)(code, obj);
+}
+#endif
+
 void info_tick(void *arp)
 {
     volatile U16 *a = (volatile U16 *)arp;
@@ -439,6 +461,10 @@ void info_tick(void *arp)
         ST->last = now;
         ST->next = NIDS;
         ST->bpm = 0;
+#ifdef DIAG
+        ST->btn = 0;
+        ST->btn_n = 0;
+#endif
         return;
     }
     if (now - ST->last >= INTERVAL_US) {
@@ -451,12 +477,20 @@ void info_tick(void *arp)
     ST->next = k + 1;
     if (k == 0)
         SENDF(0xF0, tenths(bpm(now)));
+#ifdef DIAG
+    else if (k == 1)
+        SENDI(0xF1, ST->btn);
+    else if (k == 2)
+        SENDI(0xF2, ST->btn_n);
+#else
     else if (k == 1)
         SENDI(0xF1, FOLLOWING() ? 1 : 0);
     else if (k == 2) {
         div = a[0x24 + 0xC];
         SENDI(0xF2, div > 20 ? 20 : div);
-    } else
+    }
+#endif
+    else
         SENDF(k == 3 ? 0xF3 : 0xF4, lfo_hz(k == 3 ? LFO1 : LFO2, bpm(now)));
 }
 

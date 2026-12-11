@@ -1,0 +1,33 @@
+{
+  "name": "lfo_range",
+  "short": "rng",
+  "description": "Hold MOD 1/2 HI RANGE for 0.5 s to toggle the LFO's slow range (stock MIDI-only, CC 76 = 0); the HI RANGE LED blinks while slow. A short press toggles normal/HI as stock, on release",
+  "base_version": "1.2.0",
+  "blocks": [
+    {
+      "addr": "0x3ec49d",
+      "words": "ff5a 8f01 3fa0 28a9 4745 28a8 524e 0fc4 6116 7681 3fa0 8f41 3fa9 8f01 3fa8 1ec6 76c1 3fab 2bc5 7681 3faa 2bc4 8f41 3fac 8f01 3fa6 2bc7 2bc6 2bc5 a9c4 0006 b2bd 76fe aa37 aabd 59a9 a2bd 82a4 8f00 a040 3e67 86a9 767e c49d 76fe d721 8aa3 3e67 5200 6111 2901 8f01 3fa2 5603 01a1 7681 3fa8 5601 00a4 8f41 3faa 56bf 019e 2b9d aac4 6f22 76fe d71e 8aa3 3e67 5200 611c 8f01 3fa8 a8a9 0da1 8aa9 92c4 6115 2bc4 8f01 3faa 929c 6010 8f00 ca81 929c 6103 9a01 6f0b 8f3e c577 76fd af8f 929c 9b01 8f00 d080 3e67 9a00 82be 86be 8bbe 0006 9a01 767e c4bc 0006 9a00 767e c4bc 0006 b2bd aabd a2bd fe02 76fd c586 a842 3e67 76fe aa37 8f00 a040 3e67 86a9 767e c49d d100 8dc1 3fa8 92c3 6126 8f01 3faa a8a9 0da1 8aa9 92c4 601f 2901 8f41 3fa2 5603 01a1 5601 00a5 aaa9 03c5 8f47 a120 0fa5 6812 56bf 01c4 8f00 ca81 9b00 929c 8f3e c577 5200 889c 76fd af8f 56b1 01a8 8a42 92a6 3e67 d901 92a1 db01 5202 68d5 aaa9 8f01 3fa6 03c4 8f05 1615 0fa4 681d 8f41 3fa6 8f01 3fac 8dc0 ca81 d100 aac5 1cc4 0001 92c3 600c 8f01 3fac 8f7e c575 76fd ad10 93c4 929d 8f00 d080 3e67 d901 92a1 db01 5202 68ef fe82 82be 86be 8bbe 0006 0012 001d 0018 0031",
+      "expect": "reclaimed:sscanf"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "MOD 1 HI RANGE handler (code 0x56) new-press test",
+      "addr": "0x3dc06b",
+      "old": "767e d721",
+      "new": "767e c509"
+    },
+    {
+      "label": "MOD 2 HI RANGE handler (code 0x59) new-press test",
+      "addr": "0x3dc031",
+      "old": "767e d721",
+      "new": "767e c505"
+    },
+    {
+      "label": "UI tick: button event queue (fn_3dc895 -> fn_3dc586)",
+      "addr": "0x3dc9bb",
+      "old": "767d c586",
+      "new": "767e c50d"
+    }
+  ]
+}

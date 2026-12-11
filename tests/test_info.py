@@ -272,7 +272,8 @@ def test_div_code_names_exact_divisions(rate_lib):
     ticks = [384, 288, 192, 144, 96, 72, 64, 48, 36, 32, 24, 18, 16, 12, 9, 8, 6, 4, 3, 2, 1]
     for k, t in enumerate(ticks):
         assert lib.div_code(t) == -(k + 1)
-    for t in (768, 576, 5, 0, 1000):                     # low range doubles past 4 bars
+    assert lib.div_code(768) == -22 and lib.div_code(576) == -23     # slow range: 8, 4.
+    for t in (5, 0, 1000, 1536):
         assert lib.div_code(t) == 0
     names = "     4|    2.|     2|    1.|     1|  1/2.|    1T|   1/2| 1/4T.|  1/2T|   1/4".split("|")
     assert names[-lib.div_code(24) - 1].strip() == "1/4"
@@ -359,10 +360,10 @@ def test_lfo_row_routine():
         assert g["exit"] == 0x29C0 and "names" not in g
         assert g["printf"][:3] == (0x20003000, 0x38, f) and g["printf"][3] == pytest.approx(v, rel=1e-6)
         assert len(f % v) <= 7
-    for v, k in ((-1.0, 0), (-14.0, 13), (-21.0, 20), (-30.0, 20)):
+    for v, k in ((-1.0, 0), (-14.0, 13), (-21.0, 20), (-22.0, 21), (-23.0, 22), (-30.0, 22)):
         g = run(v, "_f%7.3f")
         assert g["exit"] == 0x29C0 and "printf" not in g
         assert g["names"][:5] == (k, 0x20003000, k, 0x55, (5, 72, 7))   # the row's own line, x, width
         names = g["names"][5]
-        assert names.startswith("_*") and names[2:].split("|")[k].strip() == STOCK_NAMES[k]
+        assert names.startswith("_*") and names[2:].split("|")[k].strip() == (STOCK_NAMES + ["8", "4."])[k]
         assert all(len(n) == 7 for n in names[2:].split("|"))           # fills the 7-wide field
