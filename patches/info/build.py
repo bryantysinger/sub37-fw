@@ -1,4 +1,4 @@
-"""Build the INFO page: main (C28x) spec info.json, and the panel-side INFO page
+"""Build the TIMING page (first called INFO): main (C28x) spec info.json, and the panel-side page
 (linked from PRESET EDIT 2) as panel_edits.json (applied by sub37fw.panelpatch).
 
 Usage:  TI_CGT_C2000=/path/to/ti-cgt-c2000_x.y.z python build.py
@@ -56,28 +56,133 @@ ROUTINE_ASM = [
 ]
 
 
-def routine() -> dict:
+# Panel routine for `_f` rows, entered from the `_f` case of the row drawer
+# fn_23dc (0x2574) with r4 = id, sl = context, r5 = display, r6 = the row's
+# item from +8 (line, x, width, value string), r8 = the drawer's flag byte.
+#
+# - A negative value -(k + 1) shows clock division k by name. The main sends
+#   that when an LFO is synced and following the clock, and its rate in Hz
+#   otherwise, so one row per LFO shows whichever applies. The `_*` drawer
+#   fn_6ffa draws it from a stack copy of the item pointing at DIV_NAMES,
+#   Moog's 21 names (stock 0x98BC, 6 wide) padded to the row's 7, so a name
+#   covers the whole field: drawn 6 wide one column right, the template's
+#   first '_' stayed on screen (seen on hardware).
+# - A 7-wide row ("%7.3f": the LFO rates) shows at most 4 significant digits
+#   and at most 3 decimals: 0.333, 6.847, 12.35, 123.5. The format is picked
+#   by the integer part and printed the way the stock path does (fn_8850
+#   to double, fn_7bb6 sprintf and draw into the drawer's buffer at sp+0x38).
+# - Anything else (TEMPO) goes back to the stock path at 0x257C, float in s0.
+#
+# Both custom paths leave through the drawer's exit at 0x29C0, which restores
+# r4-r10 from the stack, so r7 is free there. Data is reached PC-relative.
+DIV_NAMES = ["4", "2.", "2", "1.", "1", "1/2.", "1T", "1/2", "1/4T.", "1/2T", "1/4", "1/8.",
+             "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64T"]
+DIV_ASM = [
+    "mov r1, r4",
+    "mov r0, sl",
+    ("bl", "0x8af6"),              # the row's value as a float, in s0
+    "vcmp.f32 s0, #0",
+    "vmrs APSR_nzcv, fpscr",
+    "blt {NEG}",                   # negative: a division
+    "ldr r0, [r6, #4]",
+    "ldrb r0, [r0, #3]",           # the field width in "_f%7.3f"
+    "cmp r0, #0x37",               # '7'
+    "beq {AUTO}",
+    ("bw", "0x257c"),              # else the stock path
+    ("label", "AUTO"),
+    "vcvt.u32.f32 s1, s0",
+    "vmov r0, s1",                 # integer part
+    ("adr", "r7", "FMT"),
+    "cmp r0, #10",
+    "it hs; addhs r7, #6",
+    "cmp r0, #100",
+    "it hs; addhs r7, #6",
+    "vmov r0, s0",
+    ("bl", "0x8850"),              # float -> double in r0:r1
+    "mov r2, r7",
+    "stm.w sp, {r0, r1}",
+    "mov r0, r5",
+    "add r1, sp, #0x38",
+    ("bl", "0x7bb6"),
+    ("bw", "0x29c0"),
+    ("label", "NEG"),
+    "vneg.f32 s0, s0",
+    "vcvt.u32.f32 s0, s0",
+    "vmov r3, s0",
+    "subs r3, #1",
+    "cmp r3, #20",
+    "it hi; movhi r3, #20",
+    "sub sp, #16",
+    "str.w r8, [sp]",              # fn_6ffa's fifth argument
+    "ldr r0, [r6]",
+    "str r0, [sp, #8]",            # line, x and width as the row's
+    ("adr", "r0", "NAMES"),
+    "str r0, [sp, #12]",           # the 21 division names, 7 wide
+    "add r2, sp, #8",
+    "mov r1, r5",
+    "mov r0, r3",
+    ("bl", "0x6ffa"),
+    "add sp, #16",
+    ("bw", "0x29c0"),
+    ("align", 4),
+    ("label", "FMT"),
+    ("data", b"%7.3f\0%7.2f\0%7.1f\0"),
+    ("align", 4),
+    ("label", "NAMES"),
+    ("data", b"_*" + b"|".join(n.rjust(7).encode() for n in DIV_NAMES) + b"\0"),
+]
+
+
+def assemble(asm):
+    """Assemble a routine: instruction strings (local branch targets as
+    {LABEL}), ("label", name), ("bl" | "bw", external address) slots that
+    panelpatch fills, ("adr", reg, label), ("align", n) and ("data", bytes).
+    Passes repeat until every label's address is stable."""
     import keystone
     ks = keystone.Ks(keystone.KS_ARCH_ARM, keystone.KS_MODE_THUMB)
-    code, relocs = bytearray(), []
-    for line in ROUTINE_ASM:
-        if isinstance(line, tuple):
-            relocs.append({"at": len(code), "kind": line[0], "target": line[1]})
-            code += b"\x00" * 4
-        else:
-            code += bytes(ks.asm(line, 0)[0])
-    return {"label": "encoder on _f rows: 0..16383 (was 0..127)", "bytes": code.hex(),
-            "relocs": relocs, "entry": {"addr": "0x3ae0", "old": "1e462846"}}
+    labels: dict[str, int] = {}
+    for _ in range(4):
+        code, relocs, seen = bytearray(), [], {}
+        for line in asm:
+            at = len(code)
+            if isinstance(line, str):
+                # branch operands are addresses; before a label is known, guess near
+                text = re.sub(r"\{(\w+)\}", lambda m: f"#{labels.get(m.group(1), at + 4)}", line)
+                code += bytes(ks.asm(text, at)[0])
+            elif line[0] == "label":
+                seen[line[1]] = at
+            elif line[0] == "adr":
+                # keystone takes adr's operand as the offset from Align(PC, 4)
+                target = labels.get(line[2], ((at + 4) & ~3))
+                code += bytes(ks.asm(f"adr {line[1]}, #{target - ((at + 4) & ~3)}", at)[0])
+            elif line[0] == "align":
+                code += b"\x00" * (-len(code) % line[1])
+            elif line[0] == "data":
+                code += line[1]
+            else:
+                relocs.append({"at": at, "kind": line[0], "target": line[1]})
+                code += b"\x00" * 4
+        if seen == labels:
+            return bytes(code), relocs
+        labels = seen
+    raise SystemExit("routine labels did not settle")
 
 
-# The INFO page, linked from line 7 of PRESET EDIT 2.
+def routine(asm=ROUTINE_ASM, label="encoder on _f rows: 0..16383 (was 0..127)",
+            entry=("0x3ae0", "1e462846")) -> dict:
+    code, relocs = assemble(asm)
+    return {"label": label, "bytes": code.hex(), "relocs": relocs,
+            "entry": {"addr": entry[0], "old": entry[1]}}
+
+
+# The TIMING page, linked from line 7 of PRESET EDIT 2.
 PARENT_PAGE = 0xBC90
 ROWS = [
     {"label": "TEMPO:", "format": "%5.1f", "width": 5, "param": 0xF0},
     {"label": "CLOCK:", "options": [" INT", "MIDI"], "param": 0xF1},
     {"label": "ARP DIV:", "stock_options": "0x98bc", "width": 6, "param": 0xF2},
-    {"label": "LFO1 HZ:", "format": "%7.3f", "width": 7, "param": 0xF3},
-    {"label": "LFO2 HZ:", "format": "%7.3f", "width": 7, "param": 0xF4},
+    {"label": "LFO1:", "format": "%7.3f", "width": 7, "param": 0xF3},
+    {"label": "LFO2:", "format": "%7.3f", "width": 7, "param": 0xF4},
 ]
 
 
@@ -128,7 +233,7 @@ def main() -> int:
     spec = {
         "name": NAME,
         "short": "info",
-        "description": "INFO page values: TEMPO (steady while following MIDI clock), clock source, "
+        "description": "TIMING page values: TEMPO (steady while following MIDI clock), clock source, "
                        "arp division (needs the matching panel image, see panel_edits.json)",
         "base_version": BASE_VERSION,
         "blocks": [{"addr": f"{s:#x}", "words": hexwords([mem[a] for a in range(s, e + 1)]),
@@ -149,9 +254,11 @@ def main() -> int:
     panel = {
         "name": NAME, "base_version": BASE_VERSION,
         "code": CODE,
-        "routines": [routine()],
-        "menu_pages": [{"title": "INFO", "rows": ROWS,
-                        "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": "INFO          >>"}}],
+        "routines": [routine(),
+                     routine(DIV_ASM, "_f rows: division names for negative values, 4 significant digits on 7-wide rows",
+                             ("0x2574", "21465046"))],
+        "menu_pages": [{"title": "TIMING", "rows": ROWS,
+                        "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": "TIMING        >>"}}],
     }
     (HERE / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")
     print(f"{NAME}.json: {hi - lo + 1} words at {lo:#x}-{hi:#x}, tick {sym('info_tick'):#x}")

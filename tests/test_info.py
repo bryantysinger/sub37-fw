@@ -1,4 +1,4 @@
-"""The INFO page (patches/info): panel page, row value strings, and the steady
+"""The TIMING page (patches/info, first called INFO): panel page, row value strings, and the steady
 tempo logic built for the host."""
 
 import json
@@ -28,13 +28,13 @@ def test_info_page():
     recs = [struct.unpack_from("<5I", out, r + 20 * k) for k in range(7)]
     assert [f[0] for f in recs] == [0x270] * 5 + [0x16C, 0x269]  # link before the page number
     lay, lab = struct.unpack_from("<2I", out, recs[5][1])
-    assert lay & 0xFF == 7 and s(lab) == "INFO          >>"
+    assert lay & 0xFF == 7 and s(lab) == "TIMING        >>"
     page = struct.unpack_from("<2I", out, recs[5][3])[1]
     t, c, r = struct.unpack_from("<3I", out, page)
     assert c == 0x60006
-    assert s(t).split("\n")[:7] == ["\\iINFO            ", "", "TEMPO:     _____",
+    assert s(t).split("\n")[:7] == ["\\iTIMING          ", "", "TEMPO:     _____",
                                     "CLOCK:      ____", "ARP DIV:  ______",
-                                    "LFO1 HZ: _______", "LFO2 HZ: _______"]
+                                    "LFO1:    _______", "LFO2:    _______"]
     recs = [struct.unpack_from("<5I", out, r + 20 * k) for k in range(6)]
     assert [f[2] for f in recs] == [0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xFFFF]
     vals = [s(struct.unpack_from("<4I", out, f[1])[3]) for f in recs[:3]]
@@ -261,3 +261,108 @@ def test_tempo_readout_truncates_to_the_set_bpm(rate_lib):
         assert int(rate_lib.tenths(r)) == b and rate_lib.tenths(r) == b
     for r in (154.6, 99.95, 120.04, 0.0, 999.9):
         assert f"{rate_lib.tenths(r):5.1f}" == f"{r:5.1f}" or abs(rate_lib.tenths(r) - r) <= 0.05
+
+
+# --- LFO rows: Hz when free, division name when synced ---
+
+def test_div_code_names_exact_divisions(rate_lib):
+    lib = rate_lib
+    lib.div_code.argtypes = [ctypes.c_uint]
+    lib.div_code.restype = ctypes.c_int
+    ticks = [384, 288, 192, 144, 96, 72, 64, 48, 36, 32, 24, 18, 16, 12, 9, 8, 6, 4, 3, 2, 1]
+    for k, t in enumerate(ticks):
+        assert lib.div_code(t) == -(k + 1)
+    for t in (768, 576, 5, 0, 1000):                     # low range doubles past 4 bars
+        assert lib.div_code(t) == 0
+    names = "     4|    2.|     2|    1.|     1|  1/2.|    1T|   1/2| 1/4T.|  1/2T|   1/4".split("|")
+    assert names[-lib.div_code(24) - 1].strip() == "1/4"
+
+
+STOCK_NAMES = ["4", "2.", "2", "1.", "1", "1/2.", "1T", "1/2", "1/4T.", "1/2T", "1/4", "1/8.",
+               "1/4T", "1/8", "1/16.", "1/8T", "1/16", "1/16T", "1/32", "1/32T", "1/64T"]
+
+
+def test_routine_names_match_the_stock_list():
+    if not STOCK.exists():
+        pytest.skip("no extracted panel image")
+    img = STOCK.read_bytes()
+    stock = img[0x98BC:img.index(b"\0", 0x98BC)].decode()
+    assert [n.strip() for n in stock[2:].split("|")] == STOCK_NAMES
+
+
+def test_lfo_row_routine():
+    """Emulates the panel routine at 0x2574 (unicorn). On a 7-wide `_f` row
+    (the LFOs): a negative value calls the `_*` drawer fn_6ffa with division
+    k = -value - 1 (clamped to 20), the row's own line, x and width, names
+    padded to 7, and the drawer's flag byte as fifth argument; a value >= 0
+    is printed through fn_7bb6 with a format giving at most 4 significant
+    digits and 3 decimals, the double from the stock fn_8850 on the stack.
+    On other `_f` rows (TEMPO) a value goes on to the stock path at 0x257C
+    with s0 intact. Every path leaves the stack as it found it."""
+    if not STOCK.exists():
+        pytest.skip("no extracted panel image")
+    unicorn = pytest.importorskip("unicorn")
+    keystone = pytest.importorskip("keystone")
+    from unicorn import arm_const as A
+    out = bytearray(panelpatch.apply(STOCK.read_bytes(),
+                    json.loads((ROOT / "patches" / "info" / "panel_edits.json").read_text())))
+    ks = keystone.Ks(keystone.KS_ARCH_ARM, keystone.KS_MODE_THUMB)
+    stub = bytes(ks.asm("vmov s0, r12; bx lr", 0x8AF6)[0])     # float getter: returns r12
+    out[0x8AF6:0x8AF6 + len(stub)] = stub
+
+    def run(val, fmt):
+        mu = unicorn.Uc(unicorn.UC_ARCH_ARM, unicorn.UC_MODE_THUMB)
+        mu.mem_map(0, (len(out) + 0xFFF) & ~0xFFF)
+        mu.mem_write(0, bytes(out))
+        mu.mem_map(0x20000000, 0x10000)
+        mu.reg_write(A.UC_ARM_REG_C1_C0_2, mu.reg_read(A.UC_ARM_REG_C1_C0_2) | (0xF << 20))
+        mu.reg_write(A.UC_ARM_REG_FPEXC, 0x40000000)
+        sp, item, vstr = 0x20008000, 0x20001000, 0x20001100
+        mu.mem_write(vstr, fmt.encode() + b"\0")
+        mu.mem_write(item, struct.pack("<BBHI", 5, 72, 7, vstr))
+        for r, v in ((A.UC_ARM_REG_SP, sp), (A.UC_ARM_REG_R4, 0xF3), (A.UC_ARM_REG_R10, 0x20002000),
+                     (A.UC_ARM_REG_R5, 0x20003000), (A.UC_ARM_REG_R6, item), (A.UC_ARM_REG_R8, 0x55),
+                     (A.UC_ARM_REG_R12, struct.unpack("<I", struct.pack("<f", val))[0])):
+            mu.reg_write(r, v)
+        got = {}
+
+        def cstr(uc, a):
+            return bytes(uc.mem_read(a, 200)).split(b"\0")[0].decode()
+
+        def hook(uc, addr, size, ud):
+            r = lambda n: uc.reg_read(getattr(A, f"UC_ARM_REG_{n}"))
+            if addr == 0x6FFA:
+                it = struct.unpack("<BBHI", uc.mem_read(r("R2"), 8))
+                got["names"] = (r("R0"), r("R1"), r("R3"), struct.unpack("<I", uc.mem_read(r("SP"), 4))[0],
+                                it[:3], cstr(uc, it[3]))
+                uc.reg_write(A.UC_ARM_REG_PC, r("LR"))
+            elif addr == 0x7BB6:
+                d = struct.unpack("<d", uc.mem_read(r("SP"), 8))[0]
+                got["printf"] = (r("R0"), r("R1") - r("SP"), cstr(uc, r("R2")), d)
+                uc.reg_write(A.UC_ARM_REG_PC, r("LR"))
+            elif addr in (0x257C, 0x29C0):
+                got["exit"], got["sp"] = addr, r("SP")
+                got["s0"] = struct.unpack("<f", struct.pack("<I", r("S0")))[0]
+                uc.emu_stop()
+        mu.hook_add(unicorn.UC_HOOK_CODE, hook)
+        mu.emu_start(0x2574 | 1, 0xFFFFFF, count=2000)
+        assert got.get("sp") == sp
+        return got
+
+    for v in (0.0, 120.4, 999.9):                                     # TEMPO: stock path
+        g = run(v, "_f%5.1f")
+        assert g["exit"] == 0x257C and g["s0"] == pytest.approx(v) and len(g) == 3
+    for v, f in ((0.333, "%7.3f"), (6.847, "%7.3f"), (9.9996, "%7.3f"), (10.0, "%7.2f"),
+                 (12.345, "%7.2f"), (99.99, "%7.2f"), (100.0, "%7.1f"), (123.456, "%7.1f"),
+                 (999.999, "%7.1f")):
+        g = run(v, "_f%7.3f")
+        assert g["exit"] == 0x29C0 and "names" not in g
+        assert g["printf"][:3] == (0x20003000, 0x38, f) and g["printf"][3] == pytest.approx(v, rel=1e-6)
+        assert len(f % v) <= 7
+    for v, k in ((-1.0, 0), (-14.0, 13), (-21.0, 20), (-30.0, 20)):
+        g = run(v, "_f%7.3f")
+        assert g["exit"] == 0x29C0 and "printf" not in g
+        assert g["names"][:5] == (k, 0x20003000, k, 0x55, (5, 72, 7))   # the row's own line, x, width
+        names = g["names"][5]
+        assert names.startswith("_*") and names[2:].split("|")[k].strip() == STOCK_NAMES[k]
+        assert all(len(n) == 7 for n in names[2:].split("|"))           # fills the 7-wide field

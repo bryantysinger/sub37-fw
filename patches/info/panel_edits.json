@@ -35,11 +35,56 @@
         "addr": "0x3ae0",
         "old": "1e462846"
       }
+    },
+    {
+      "label": "_f rows: division names for negative values, 4 significant digits on 7-wide rows",
+      "bytes": "2146504600000000b5ee400af1ee10fa1ddb7068c078372801d000000000fceec00a10ee900a16a70a2828bf0637642828bf063710ee100a000000003a468de8030028460ea90000000000000000b1ee400abceec00a10ee103a013b142b88bf142384b0cdf800803068029009a0039002aa294618460000000004b00000000025372e33660025372e32660025372e31660000005f2a202020202020347c2020202020322e7c202020202020327c2020202020312e7c202020202020317c202020312f322e7c202020202031547c20202020312f327c2020312f34542e7c202020312f32547c20202020312f347c202020312f382e7c202020312f34547c20202020312f387c2020312f31362e7c202020312f38547c202020312f31367c2020312f3136547c202020312f33327c2020312f3332547c2020312f36345400",
+      "relocs": [
+        {
+          "at": 4,
+          "kind": "bl",
+          "target": "0x8af6"
+        },
+        {
+          "at": 26,
+          "kind": "bw",
+          "target": "0x257c"
+        },
+        {
+          "at": 56,
+          "kind": "bl",
+          "target": "0x8850"
+        },
+        {
+          "at": 70,
+          "kind": "bl",
+          "target": "0x7bb6"
+        },
+        {
+          "at": 74,
+          "kind": "bw",
+          "target": "0x29c0"
+        },
+        {
+          "at": 118,
+          "kind": "bl",
+          "target": "0x6ffa"
+        },
+        {
+          "at": 124,
+          "kind": "bw",
+          "target": "0x29c0"
+        }
+      ],
+      "entry": {
+        "addr": "0x2574",
+        "old": "21465046"
+      }
     }
   ],
   "menu_pages": [
     {
-      "title": "INFO",
+      "title": "TIMING",
       "rows": [
         {
           "label": "TEMPO:",
@@ -62,13 +107,13 @@
           "param": 242
         },
         {
-          "label": "LFO1 HZ:",
+          "label": "LFO1:",
           "format": "%7.3f",
           "width": 7,
           "param": 243
         },
         {
-          "label": "LFO2 HZ:",
+          "label": "LFO2:",
           "format": "%7.3f",
           "width": 7,
           "param": 244
@@ -77,7 +122,7 @@
       "link": {
         "page": "0xbc90",
         "line": 7,
-        "label": "INFO          >>"
+        "label": "TIMING        >>"
       }
     }
   ]

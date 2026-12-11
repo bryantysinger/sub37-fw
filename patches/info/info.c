@@ -1,5 +1,5 @@
 /*
- * info: values for the INFO page (main processor side).
+ * info: values for the TIMING page (main processor side; first called INFO).
  *
  * Two hooks:
  *
@@ -24,9 +24,12 @@
  *            (ticks table 0x3EF87B; names at panel 0x98BC): the arp clock
  *            follower's division, arp +0x24 +0xC, set by fn_3e8b42 from
  *            CLOCK DIV on the internal clock and from RATE when synced.
- *      0xF3  LFO 1 rate in Hz (float), 0xF4 LFO 2: from the generator when
- *            free-running, from the steady tempo and the division when
- *            synced (lfo_hz).
+ *      0xF3  LFO 1 rate (float), 0xF4 LFO 2: in Hz from the generator when
+ *            free-running; when synced and following the clock, -(k + 1)
+ *            for clock division k, which the panel shows by name (div_code;
+ *            a panel routine at 0x2574 draws negative `_f` values from the
+ *            division names), or Hz from the steady tempo if the effective
+ *            ticks match no division (lfo_hz).
  *            Capped at 999.999 ("%7.3f").
  *
  * 3. Whole-BPM tempo (internal clock). ARP RATE is parameter 3; its callback
@@ -235,6 +238,31 @@ U16 exact_bpm(U16 v)
     return (b >= 2u && b <= 280u && rate_value((float)b) == v) ? b : 0u;
 }
 
+/* Clock divisions as ticks per cycle (0x3EF87B, 21 entries, in the order of
+ * the panel's names at 0x98BC: 4, 2., 2, 1., 1, ... 1/64T). */
+#ifdef HOST
+static const U16 div_ticks[21] = { 384, 288, 192, 144, 96, 72, 64, 48, 36, 32, 24,
+    18, 16, 12, 9, 8, 6, 4, 3, 2, 1 };
+#define DIV_TICKS        div_ticks
+#else
+#define DIV_TICKS        ((const volatile U16 *)0x3EF87BUL)
+#endif
+
+/* Panel code for a synced LFO running at `ticks` per cycle: -(k + 1) for
+ * division k, so the row shows its name; 0 when no division has exactly
+ * those ticks (the hidden low range doubles them past 4 bars), and the row
+ * shows Hz. The effective ticks are used, so HI range (halved) names the
+ * division actually playing. */
+int div_code(U16 ticks)
+{
+    U16 k;
+
+    for (k = 0; k < 21u; k++)
+        if (DIV_TICKS[k] == ticks)
+            return -(int)(k + 1u);
+    return 0;
+}
+
 /* Steady BPM x 10 at time now, or 0 when MIDI clock is not arriving. */
 U32 tempo_steady(volatile struct tempo_state *s, U32 now)
 {
@@ -341,10 +369,14 @@ static float lfo_hz(volatile U16 *lfo, float bpm)
     volatile U16 *sync = *(U16 * volatile *)(lfo + 0x5E);
     U32 inc, period;
     U16 ticks;
+    int code;
     float hz;
 
     if (sync && *sync && MASTER_RUNNING) {
         ticks = lfo[0x12];
+        code = div_code(ticks);
+        if (code)
+            return (float)code;                      /* the panel shows the name */
         hz = ticks ? FDIV(0.4f * bpm, (float)ticks) : 0.0f;
     } else {
         inc = g[0];

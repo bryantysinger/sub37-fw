@@ -711,3 +711,20 @@ a separate region) is open, and it matters for brick risk.
   then `fn_77d6` sends the set. `info` replaces the four bytes at 0x3AE0
   with a branch to a routine (`panelpatch` "routines") that uses 0x3FFF for
   `_f` rows, so TEMPO can step past 127.
+- **Division names in a `_f` row (2026-12-10).** The row drawer `fn_23dc`
+  (r6 = the row item from +8: line byte, x in pixels, width halfword, value
+  string pointer; r5 display; r8 a flag byte passed on as the fifth
+  argument; sl context; r4 id) handles `_f` at 0x2574 and `_*` at 0x25B6,
+  which calls `fn_6ffa(index, display, item, index, flag)`; `fn_6ffa` skips
+  the "_*" and walks the '|' list with `fn_864e`. `info` replaces the
+  first four bytes at 0x2574 with a branch to a routine: it gets the float,
+  goes back to 0x257C for values >= 0, and for -(k + 1) draws division k
+  with `fn_6ffa` from a stack copy of the item pointing at 0x98BC, then
+  leaves through 0x29C0. Synced LFOs follow the clock through a follower
+  laid out like the arp's (`fn_3e8b42`/`fn_3e8aed`): LFO +0xC the division
+  index, +0x12 the effective ticks (halved on HI); the main names the
+  division whose ticks match +0x12 exactly, else sends Hz. Emulated in
+  tests/test_info.py with unicorn. The same routine prints 7-wide `_f`
+  rows (the LFOs) itself with "%7.3f", "%7.2f" or "%7.1f" by the integer
+  part, the way the stock path does: `fn_8850` (float to double in r0:r1),
+  the double stored at the drawer's [sp], `fn_7bb6(display, sp+0x38, fmt)`.

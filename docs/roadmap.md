@@ -63,11 +63,11 @@ unused id, the panel caches it, and a menu row with a `_D` printf string
 shows it (`_D` integers, `_f` floats, `_*` option names). Pages redraw by
 themselves when a value arrives (tested).
 
-`info` (built): INFO page off PRESET EDIT 2 with TEMPO, CLOCK source,
-ARP DIV and LFO 1/2 in Hz; TEMPO is editable in whole BPM and the RATE knob
-snaps to whole BPM. Next on it: fine tempo (tenths) with KNOB SHIFT + RATE,
-LFO rows showing the division name when synced (panel formatter),
-looping/synced envelopes (EG sync storage untraced), and later a dedicated
+`info` (built): TIMING page off PRESET EDIT 2 with TEMPO, CLOCK source,
+ARP DIV and LFO 1/2 (Hz when free, division name when synced); TEMPO is
+editable in whole BPM and the RATE knob snaps to whole BPM (fine tempo in
+tenths was considered and dropped). The page has room for no more rows
+(5 rows on lines 2-6, BACK on 7). Next on it: looping/synced envelopes (EG sync storage untraced), and later a dedicated
 screen or a brief readout while turning RATE.
 
 ## Panel access to hidden features

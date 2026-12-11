@@ -266,11 +266,16 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   MOD EDIT page a new template, the `SHFT LEN` row and a longer record list,
   all written after the image's end with the page descriptors repointed
   (`sub37fw.panelpatch`, `menu_rows`).
-- `info` (1.2.0): an INFO page, linked from line 7 of PRESET EDIT 2
-  ("INFO >>"), with live readouts the panel cannot know on its own:
-  TEMPO (BPM to a tenth), CLOCK (INT, or MIDI while following MIDI clock),
-  ARP DIV (the arpeggiator's current division, named as in the synth's
-  own menus) and the two LFO rates in Hz, free or synced. The main processor pushes them about four times a second.
+- `info` (1.2.0): a TIMING page (first called INFO), linked from line 7 of
+  PRESET EDIT 2 ("TIMING >>"), with live readouts the panel cannot know on
+  its own: TEMPO (BPM to a tenth), CLOCK (INT, or MIDI while following MIDI
+  clock), ARP DIV (the arpeggiator's current division, named as in the
+  synth's own menus) and LFO1/LFO2: the rate in Hz when free-running (at
+  most 4 significant digits and 3 decimals: 0.333, 6.847, 12.35, 123.5),
+  the division name (such as 1/8 or 1/4T) when synced and following the
+  clock.
+  A small panel routine draws the names. The main processor pushes the
+  values about four times a second.
   While following MIDI clock the tempo is a least-squares fit over the last
   2 seconds of clock ticks, restarted when the tempo changes, so it settles
   within about a second and does not flicker; the stock estimate wobbles
