@@ -67,6 +67,8 @@ def main() -> int:
         if m:
             mem[int(m.group(1), 16)] = int(m.group(2), 16)
     lo, hi = min(mem), max(mem)
+    if hi > 0x3EFBF9:
+        sys.exit(f"patch ends at {hi:#x}, past the last programmable word 0x3EFBF9")
     if len(mem) != hi - lo + 1:
         sys.exit("patch sections are not contiguous")
     words = [mem[a] for a in range(lo, hi + 1)]

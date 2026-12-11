@@ -83,6 +83,32 @@ own mappings (docs/notes.md), checked on the synth on 2026-12-05:
   1:1), with up to 14 cents of curvature over C2-C6, and the amounts pivot near
   MIDI 60 rather than the manual's MIDI 48. The latch uses the nominal values.
 
+- **FILTER CUTOFF (2026-12-10, `measure.cutoff`; stops tried and dropped):** the firmware stores
+  value/16384 (callback 0x3D8A7F -> `fn_3d8a5e`, engine +0x556), so the curve
+  is analog. Self-oscillating, mixer off, RESONANCE full, KB AMT 8192, DRIVE
+  0, C4 held, warmed up: 123.4 semitones over the knob, within 1.5 semitones
+  of a straight line, singing cleanly from 1536 to 14848; every semitone
+  refined to within 1.4 cents. C stops: C2 3177, C3 4808, C4 6408, C5 7991,
+  C6 9565, C7 11138, C8 12713, C9 14308 (about 1,590 per octave). Thermal
+  memory: after 3 s near the top, a jump to the C4 stop read +51 cents at 1 s
+  and +10 at 30 s; during the later tracking checks the same stop read +10 to
+  +15. The stops come from an upward sweep, so they may sit a few cents flat
+  of a long-settled filter. Tracking at the C4 stop, against an interleaved
+  C4 (repeat spread under 0.6 cents), cents from C4: KB AMT 8192: C2 -21,
+  C3 -23, C5 +36, C6 +78; 8003: +34, +5, +7, +20; 7900: +64, +21, -9, -12.
+  The best single ratio is about 8021, but the tracking is bowed, not just
+  wide, so the ends stay 25-30 cents off at any ratio.
+  A `knob_latch` build with these as CUTOFF stops (C2..C9, nearest-stop,
+  hook at 0x3DBB46) worked as designed, but the filter would not stay on
+  them: 25 minutes later C4 on the C4 stop read +40 cents (confirmed with a
+  tuner), and a grid of every stop with C2..C6 played (`--as-is`) showed
+  tracking 35-40 cents per octave wide (18-26 earlier the same evening),
+  +10 cents of drift within a 2-minute run, and about 12 cents RMS (30
+  worst) left after removing per-stop and per-key offsets. Worst cells:
+  C2 played on the C8 stop -74, C6 on the C4 stop +108. Likely the
+  exponential converter's temperature, after an hour of continuous
+  self-oscillation. Fixed stops could not keep the filter in tune, so they
+  were removed.
 - **Sharktooth (WAVE):** the Sub 37's triangle-to-saw morph blends a
   triangle into a saw. As the value rises, the peak moves later in the cycle
   (rise fraction 0.51 at the triangle stop, about 0.96 at saw) and a vertical
