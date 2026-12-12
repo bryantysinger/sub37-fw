@@ -1,7 +1,7 @@
-/* After pgm_sources in the block freed by hexscan. */
+/* At the end of the block freed by hexscan (ends 0x3E4760), after arp_rhythm. */
 MEMORY
 {
-    PATCH (RWX) : origin = 0x3E4600, length = 0x0161
+    PATCH (RWX) : origin = 0x3E46C4, length = 0x009D
 }
 SECTIONS
 {

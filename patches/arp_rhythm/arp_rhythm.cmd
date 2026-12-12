@@ -1,7 +1,7 @@
-/* After pgm_sources (ends 0x3E445B), before diag_pwm (0x3E4600). */
+/* After pgm_sources (ends 0x3E445D), before diag_pwm (0x3E46C4). */
 MEMORY
 {
-    PATCH (RWX) : origin = 0x3E4470, length = 0x0190
+    PATCH (RWX) : origin = 0x3E4470, length = 0x0254
 }
 SECTIONS
 {

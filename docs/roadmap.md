@@ -12,24 +12,22 @@ later Moog releases), and from the project's Discord.
 |---|---|---|
 | `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
 | `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0; saved with presets (NRPN 434/454) in v0.3.0 |
-| `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK | on hardware, saved with presets, v0.3.0; length row on hardware |
-| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like): ARP RHYTHM page, per preset | on hardware, saved with presets |
+| `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK; on the clock grid when synced | on hardware, saved with presets, v0.3.0; length row on hardware; grid stepping on hardware |
+| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like): ARP RHYTHM page, per preset; LOOP note order (Turing Machine-style) with MUTATE | rhythm: on hardware, saved with presets; LOOP: on hardware |
+| `lfo_range` | slower LFO rates (forum): hold HI RANGE for the hidden slow range, LED blinks | on hardware |
+| `info` | tempo readout, LFO rates in Hz or divisions: TIMING page | on hardware |
+| `arp_led` | ARP RATE LED blinking with the arp off (Moog-confirmed bug); too bright | on hardware: blinks only while playing, 30 ms flashes |
 | `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
 
 ## Small, in traced code (next candidates)
 
-- **Arp RATE LED ignores the editor's LED brightness.** The LED is GPIO 58
-  on the main processor, a plain pin with no PWM. First try (in `arp_led`):
-  short flashes, the on-time capped at 30 ms instead of half the beat, which
-  reads as dimmer. If that is not enough, dimming needs software PWM (the
-  13.3 kHz control tick could give 16 levels at about 800 Hz); measure the
-  audio for leakage against a stock build before keeping it. Where the stock
-  code applies the brightness setting (global 0xAC3E, 256 steps, set by the
-  editor) to the other LEDs is not traced.
-- **Arp RATE LED keeps blinking when the arp/sequencer is off** (built:
-  `arp_led`). Moog-confirmed bug since 1.0.2; the LED now blinks only while
-  the arp or sequencer is playing.
+- **Arp RATE LED dimmer than 30 ms flashes.** Short flashes (in `arp_led`)
+  helped but it is still a little bright; 15 ms is the next step. True
+  dimming needs software PWM (the 13.3 kHz control tick could give 16
+  levels at about 800 Hz); measure the audio for leakage against a stock
+  build first. Where the stock code applies the brightness setting (global
+  0xAC3E, 256 steps, set by the editor) to the other LEDs is not traced.
 - **LFO fade-in (delay/attack) and one-shot LFO.** Repeated forum requests.
   Fade-in is post-processing on the LFO output, next to `lfo_slew`'s hook at
   0x3EAB79. One-shot: the generator only resets its phase at the wrap when
@@ -40,12 +38,9 @@ later Moog releases), and from the project's Discord.
   skips the whole, 1/2, 1/4, 1/8, 1/16 and 1/32 triplets (reachable only over
   MIDI). The arp uses the same table (0x3DB986). A table edit would give the
   knob all 21 divisions.
-- **Slower LFO range / quick access to the slowest rate.** The rate becomes a
-  phase increment against a 100,000,000 phase span at 13.33 kHz.
 - **LFO reset on legato notes without retriggering the amp EG** (forum).
-- **Hidden randomize patch.** `fn_3da86d`, called from `fn_3dbe1b` on a
-  two-button combination (objects +0x2726, +0x2806). Identify the buttons,
-  document it; the forum asked for randomize "reachable from the Init
+- **Hidden randomize patch.** `fn_3da86d`, run by KNOB SHIFT held + MUTE
+  (button 0x27; see notes.md, "Button codes"). Document it for users; the forum asked for randomize "reachable from the Init
   button", with a degree setting.
 
 - **ARP RHYTHM TIE mode:** hold the note through the rests (restart the
@@ -60,6 +55,21 @@ later Moog releases), and from the project's Discord.
   values are correlated and a mutation is a bit flip.
 - **SHFT LEN default of 8 for new presets:** set it in the firmware's Init
   preset values (needs finding them). Older presets would still read 2.
+
+- **ARP RATE whole-BPM snap only with KNOB SHIFT** (from the 2026-12-12
+  review). `info` snaps the knob to whole BPM always, the one mod that
+  changes stock behaviour with nothing to opt in; on the shift layer it
+  would match the other snapping, unshifted staying continuous.
+
+## Consistency (from the 2026-12-12 review)
+
+- **One feedback rule:** a blinking LED means its control is in an
+  alternate mode (HI RANGE in slow range; stock KNOB SHIFT). Hold new mods
+  to it (e.g. the OSC LEDs for a pitch send).
+- **Display for shifted knobs:** check that the display shows the snapped
+  value when a KNOB SHIFT knob is turned, as for an ordinary turn.
+- **A one-page gesture card** for users: hold HI RANGE, KNOB SHIFT layers,
+  the menu rows, KNOB SHIFT + MUTE randomize.
 
 ## Display (needs the main-to-panel link)
 

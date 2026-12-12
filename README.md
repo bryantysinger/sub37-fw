@@ -18,7 +18,9 @@ flash it the usual way; Moog's update puts the synth back to stock.
   sequence (2-32 steps), and RND.WALK, a random walk, in each MOD bus's PGM
   SRC menu.
 - **Euclidean arpeggiator:** an ARP RHYTHM page with steps, hits and
-  rotation (tresillo, cinquillo, four on the floor, ...), saved with presets.
+  rotation (tresillo, cinquillo, four on the floor, ...), and a LOOP note
+  order: a Turing Machine-style looping phrase over the held notes, with a
+  mutation amount. Saved with presets.
 - **TIMING page:** tempo to a tenth of a BPM, clock source, arp division,
   and both LFO rates in Hz or as divisions; tempo settable in whole BPM, and
   the ARP RATE knob snaps to whole BPM.
@@ -177,10 +179,13 @@ F.EG/PGM:
   loop keeps the steps past its end, so lengthening it brings them back.
 - `RND.WALK`: a random walk; each step moves up to a quarter of the range.
 
-SHFTRG and RND.WALK step once per cycle of the bus's RATE (or clock division with SYNC
-on), output -1 to +1, take that bus's slew, and are saved with presets.
-With the bus's KB RESET on, a new note restarts them as it restarts the
-LFO: SHFTRG plays from the first step of its loop, RND.WALK takes a step. A
+SHFTRG and RND.WALK step once per cycle of the bus's RATE, output -1 to +1,
+take that bus's slew, and are saved with presets. With SYNC on they step on
+the clock's grid, exactly with the arpeggiator, once per clock division
+(with an external MIDI clock, only while it runs). With the bus's KB RESET
+on, a new note restarts them: SHFTRG plays from the first step of its loop,
+RND.WALK takes a step. Synced, the restart waits for the next division so
+the loop stays on the beat; free-running, it happens at once. A
 preset that uses them loads as FILT EG on stock firmware. This mod also
 changes the panel image (the menu names), so it needs all four update steps.
 
@@ -206,6 +211,19 @@ The pattern restarts when the arp stops or all keys are released (with
 LATCH it keeps going). Swing, gate length and ratchets work as usual. The
 settings are saved with presets (NRPN 429, 431, 432); STEPS OFF, the
 default, is the stock arp. It also changes the panel image.
+
+The same page has a LOOP note order, after the Turing Machine: instead of
+up, down, order or random, each arp step plays a note picked by a looping
+sequence of random values. LOOP (OFF or 2-16) is the length of the loop,
+MUTATE (0-15) the chance that a value is replaced as it plays: 0 locks the
+phrase, 15 replaces nearly every step, and the chance grows as the square
+(5 is about one step in nine). The values map onto the held notes sorted by
+pitch, across the ARP RANGE octaves, so the phrase keeps its shape when
+you play or latch a different chord: the pitch set is whatever you hold.
+It works with the rhythm (a 5-step loop over a 5-step pattern locks note
+and rhythm together), swing, gate and ratchets, and restarts from its first
+step when the arp stops or the keys are released. Saved with presets (NRPN
+456, 457); LOOP OFF is the stock note order. The sequencer is unaffected.
 
 ### Slow LFO range (`lfo_range`)
 

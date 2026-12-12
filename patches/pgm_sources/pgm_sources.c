@@ -15,14 +15,24 @@
  * so values above 30 are scaled to the same 31 lengths. Shortening the loop
  * keeps the steps past the end, so lengthening it again brings them back.
  *
- * KB RESET: the note-on code calls the LFO reset fn_3eab81 for a bus whose
- * KB RESET is on (0x3D9DE0 for MOD 1, 0x3D9DF2 for MOD 2, the only calls).
- * pgm_kbr1/pgm_kbr2 take those calls, set reset[bus] and go on to the
- * stock reset; the next tick restarts the bus's step clock and takes a step
- * at once, SHFTRG from the start of its loop.
+ * Timing. With the bus's SYNC on, both step when the bus's clock divider
+ * (the LFO object's own, on the master clock's grid: fn_3e8bab, called at
+ * 0x3EAB56 in the LFO tick before the sources are read) passes a division
+ * boundary, so they land with the arp. pgm_div takes that call, passes its
+ * result on, and records it in fired[bus]. With SYNC off they step once per
+ * cycle of the bus's RATE on their own phase counter (below).
  *
- * Both step once per cycle of that bus's LFO rate, so the bus's RATE
- * knob sets the step rate and SYNC clocks it. With SOURCE on F.EG/PGM the
+ * KB RESET: the note-on code calls the LFO reset fn_3eab81 for a bus whose
+ * KB RESET is on (0x3D9DE0 for MOD 1, 0x3D9DF2 for MOD 2, the only calls),
+ * which re-anchors the bus's divider to the key press. pgm_kbr1/pgm_kbr2
+ * take those calls into pgm_kbr, which sets reset[bus]. If one of these
+ * sources is playing on a synced bus, it skips the stock reset so the
+ * divider stays on the grid, and the loop restarts (SHFTRG from its first
+ * step, RND.WALK with a step) at the next boundary. Otherwise it goes on
+ * to the stock reset and the next tick restarts at once, as before.
+ *
+ * Free-running (SYNC off), the bus's RATE knob sets the step rate. With
+ * SOURCE on F.EG/PGM the
  * firmware parks the bus's LFO generator (shape code 0: its phase stops
  * wrapping; fn_3d91b4 / fn_3d8ec0), so these sources keep their own phase,
  * advanced by the generator's increment (+0x14) and wrapped at its period
@@ -62,7 +72,7 @@
 #define GEN_INC         0x14u
 #define GEN_PHASE       0x16u
 #define GEN_PERIOD      0x18u
-#define MAGIC           0x50474D33UL                /* "PGM3": layout changed */
+#define MAGIC           0x50474D34UL                /* "PGM4": layout changed */
 #define STEPS           32
 #define IDX_LEN1        33u                         /* reserved preset parameters */
 #define IDX_LEN2        58u
@@ -97,7 +107,25 @@ static float recip(float d)
 #endif
 
 #ifndef STATE_ADDR
-#define STATE_ADDR 0x13E00UL                        /* 150 words; free RAM */
+#define STATE_ADDR 0x13E00UL                        /* 154 words; free RAM */
+#endif
+
+/* The buses' LFO objects (synth 0xC4C0 + 0x7EA / + 0x858); word 0x5E-0x5F
+ * points to the bus's SYNC setting. Overridable for host tests. */
+#ifndef SYNCED
+#define SYNCED(obj, bus) \
+    (*(volatile U16 *)(*(volatile U32 *)((volatile U16 *)(obj) + ((bus) ? 0x858u : 0x7EAu) + 0x5Eu)))
+#endif
+#ifndef DIV_BUS
+#define DIV_BUS(lfo) ((U32)(lfo) == 0xCCAAUL ? 0u : (U32)(lfo) == 0xCD18UL ? 1u : 2u)
+#endif
+#ifndef DIVIDER
+typedef U16 (*div_fn)(volatile void *);
+#define DIVIDER(lfo) ((div_fn)0x3E8BABUL)(lfo)      /* 1 when a division boundary passed */
+#endif
+#ifndef STOCK_RESET
+typedef void (*reset_fn)(volatile void *);
+#define STOCK_RESET(lfo) ((reset_fn)0x3EAB81UL)(lfo)
 #endif
 
 struct bus_state {
@@ -111,8 +139,10 @@ struct bus_state {
 struct pgm_state {
     U32 magic;
     U32 seed;
-    U16 reset[2];                                   /* set by pgm_kbr1/2 (stubs.asm) */
+    U16 reset[2];                                   /* set by pgm_kbr */
     struct bus_state bus[2];
+    U16 fired[2];                                   /* divider passed a boundary */
+    U16 active[2];                                  /* source ran within the last tick */
 };
 #define ST (*(volatile struct pgm_state *)STATE_ADDR)
 
@@ -131,6 +161,8 @@ static void init(void)
     ST.seed = 0x1D872B41UL;
     ST.reset[0] = 0;
     ST.reset[1] = 0;
+    ST.fired[0] = ST.fired[1] = 0;
+    ST.active[0] = ST.active[1] = 0;
     for (b = 0; b < 2; b++) {
         for (i = 0; i < STEPS; i++)
             ST.bus[b].step[i] = 0.0f;
@@ -198,23 +230,40 @@ float pgm_source(unsigned int bus, unsigned int which, void *obj)
     period = *(volatile U32 *)(gen + GEN_PERIOD);
 
 
-    bs->phase += inc;
-    if (ST.reset[bus]) {                            /* KB RESET on a new note */
-        ST.reset[bus] = 0;
-        if (bs->primed) {
-            bs->phase = 0;
-            bs->pos = 0xFFFFu;                      /* the step below plays step 0 */
+    ST.active[bus] = 2;                             /* pgm_div counts it down */
+    if (SYNCED(obj, bus)) {                         /* on the divider's grid */
+        U16 fired = ST.fired[bus];
+        ST.fired[bus] = 0;
+        bs->phase = 0;
+        if (!bs->primed) {
+            bs->y = step(bs, which, bus);
+        } else if (fired) {
+            if (ST.reset[bus]) {                    /* KB RESET: restart on the beat */
+                ST.reset[bus] = 0;
+                bs->pos = 0xFFFFu;
+            }
             step(bs, which, bus);
         }
-    }
-    if (!bs->primed) {
-        bs->phase = 0;
-        bs->y = step(bs, which, bus);
-    } else if (period != 0 && bs->phase >= period) {
-        bs->phase -= period;
-        if (bs->phase >= period)                    /* period shrank a lot */
+    } else {
+        ST.fired[bus] = 0;
+        bs->phase += inc;
+        if (ST.reset[bus]) {                        /* KB RESET on a new note */
+            ST.reset[bus] = 0;
+            if (bs->primed) {
+                bs->phase = 0;
+                bs->pos = 0xFFFFu;                  /* the step below plays step 0 */
+                step(bs, which, bus);
+            }
+        }
+        if (!bs->primed) {
             bs->phase = 0;
-        step(bs, which, bus);
+            bs->y = step(bs, which, bus);
+        } else if (period != 0 && bs->phase >= period) {
+            bs->phase -= period;
+            if (bs->phase >= period)                /* period shrank a lot */
+                bs->phase = 0;
+            step(bs, which, bus);
+        }
     }
 
     s = (SLEW.magic == SLEW_MAGIC) ? SLEW.s[bus] : 0.0f;
@@ -226,4 +275,32 @@ float pgm_source(unsigned int bus, unsigned int which, void *obj)
             bs->y += (float)inc * RECIP(d) * (bs->out - bs->y);
     }
     return bs->y;
+}
+
+/* Replaces the LFO tick's call to its divider (0x3EAB56, XAR4 = LFO object):
+ * same result, also noted for pgm_source. */
+U16 pgm_div(volatile void *lfo)
+{
+    U16 due = DIVIDER(lfo);
+    unsigned int bus = DIV_BUS(lfo);
+
+    if (bus < 2u && ST.magic == MAGIC) {
+        if (due)
+            ST.fired[bus] = 1;
+        if (ST.active[bus])
+            ST.active[bus]--;
+    }
+    return due;
+}
+
+/* KB RESET on a note (pgm_kbr1/2, XAR4 = LFO object, AL = bus). */
+void pgm_kbr(unsigned int bus, volatile void *lfo, void *obj)
+{
+    if (ST.magic != MAGIC)
+        init();
+    bus &= 1u;
+    ST.reset[bus] = 1;
+    if (ST.active[bus] && SYNCED(obj, bus))
+        return;                                     /* keep the divider on the grid */
+    STOCK_RESET(lfo);
 }

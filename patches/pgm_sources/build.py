@@ -46,6 +46,8 @@ def hexwords(ws):
 # Note-on calls to the LFO reset (fn_3eab81) made when KB RESET is on.
 STOCK_RESET = 0x3EAB81
 KB_RESET_CALLS = [("MOD 1", 0x3D9DE0, "pgm_kbr1"), ("MOD 2", 0x3D9DF2, "pgm_kbr2")]
+# The LFO tick's call to its clock divider (fn_3eab53 -> fn_3e8bab).
+DIVIDER, DIVIDER_CALL = 0x3E8BAB, 0x3EAB56
 
 
 def lcr(addr: int) -> list[int]:
@@ -59,7 +61,8 @@ def main() -> int:
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--abi=eabi",
          f"-I{cgt / 'include'}", f"{NAME}.c", f"{NAME}_stubs.asm", "-z", f"{NAME}.cmd",
-         "--entry_point=pgm_source", "--retain=pgm_table", "--retain=pgm_kbr1", "--retain=pgm_kbr2", "--rom_model", "--disable_auto_rts",
+         "--entry_point=pgm_source", "--retain=pgm_table", "--retain=pgm_kbr1", "--retain=pgm_kbr2", "--retain=pgm_div", "--retain=pgm_kbr",
+         "--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -96,7 +99,9 @@ def main() -> int:
          for k, a in RANGE_WORDS.items()] + [
         {"label": f"KB RESET note-on call, {bus}", "addr": f"{site:#x}",
          "old": hexwords(lcr(STOCK_RESET)), "new": hexwords(lcr(sym(stub)))}
-        for bus, site, stub in KB_RESET_CALLS]
+        for bus, site, stub in KB_RESET_CALLS] + [
+        {"label": "LFO tick: clock divider call (fn_3eab53 -> fn_3e8bab)", "addr": f"{DIVIDER_CALL:#x}",
+         "old": hexwords(lcr(DIVIDER)), "new": hexwords(lcr(sym("pgm_div")))}]
     spec = {
         "name": NAME,
         "short": "pgm",

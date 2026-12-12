@@ -28,6 +28,13 @@ uint16_t params[200];
 struct { uint32_t magic; float s[2]; } slew_mem;
 #define SLEW_ADDR ((uintptr_t)&slew_mem)
 #define RECIP(d) (1.0f / (d))
+uint16_t synced[2];
+#define SYNCED(obj, bus) synced[bus]
+uint16_t div_due;
+#define DIVIDER(lfo) div_due
+#define DIV_BUS(lfo) ((unsigned)(uintptr_t)(lfo))
+int stock_resets;
+#define STOCK_RESET(lfo) (stock_resets++)
 """
 
 
@@ -43,6 +50,7 @@ def lib(tmp_path_factory):
                    check=True)
     lib = ctypes.CDLL(str(so))
     lib.pgm_source.restype = ctypes.c_float
+    lib.pgm_div.restype = ctypes.c_uint16
     return lib
 
 
@@ -54,6 +62,9 @@ class Synth:
         for i in range(200):
             self.params[i] = 0
         ctypes.memset(ctypes.addressof((ctypes.c_ubyte * 12).in_dll(lib, "slew_mem")), 0, 12)
+        self.synced = (ctypes.c_uint16 * 2).in_dll(lib, "synced")
+        self.synced[0] = self.synced[1] = 0
+        ctypes.c_int.in_dll(lib, "stock_resets").value = 0
         self.obj = (ctypes.c_uint16 * 0x1000)()
         for b in (0, 1):
             self.set(b, 0x14, 100_000_000 // ticks_per_cycle)
@@ -74,6 +85,20 @@ class Synth:
 
     def run(self, bus, which, n):
         return [self.lib.pgm_source(bus, which, self.obj) for _ in range(n)]
+
+    def tick(self, bus, which, due=0):
+        """One control tick as on the synth: the LFO tick's divider call,
+        then the source."""
+        ctypes.c_uint16.in_dll(self.lib, "div_due").value = due
+        assert self.lib.pgm_div(ctypes.c_void_p(bus)) == due   # passed through
+        return self.lib.pgm_source(bus, which, self.obj)
+
+    def kb_reset(self, bus):
+        self.lib.pgm_kbr(bus, ctypes.c_void_p(bus), self.obj)
+
+    @property
+    def stock_resets(self):
+        return ctypes.c_int.in_dll(self.lib, "stock_resets").value
 
 
 def steps(out):
@@ -287,3 +312,80 @@ def test_panel_edits_on_the_real_image():
         assert params[4:] == [prm, 0xFFFF]
     assert len(out) - len(img) < 1024
 
+
+# Synced buses step on the clock divider's boundaries (the master grid).
+FIRED, ACTIVE = BUS0 + 2 * BUS_SIZE, BUS0 + 2 * BUS_SIZE + 4
+
+
+def test_synced_steps_only_on_divider_boundaries(lib):
+    s = Synth(lib, ticks_per_cycle=7)                  # own phase would step every 7
+    s.synced[0] = 1
+    out = [s.tick(0, 13, due=(t % 10 == 3)) for t in range(200)]
+    changes = [t for t in range(1, 200) if out[t] != out[t - 1]]
+    assert changes and all(t % 10 == 3 for t in changes)
+    assert len(changes) >= 15                         # nearly every boundary changes value
+
+
+def test_synced_kb_reset_waits_for_the_next_boundary(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.synced[0] = 1
+    s.length(0, 3)                                    # 5 steps
+    base = _state(lib)
+    pos = ctypes.c_uint16.from_address(base + BUS0 + POS)
+    steps = (ctypes.c_float * 32).from_address(base + BUS0)
+    for t in range(34):
+        s.tick(0, 13, due=(t % 10 == 0))
+    assert pos.value != 0
+    p = pos.value
+    s.kb_reset(0)                                     # key pressed between boundaries
+    assert s.stock_resets == 0                        # divider left on the grid
+    for _ in range(5):
+        s.tick(0, 13)
+        assert pos.value == p                         # nothing until the boundary
+    out = s.tick(0, 13, due=1)
+    assert pos.value == 0 and out == steps[0]         # loop restarts on the beat
+    s.tick(0, 13, due=1)
+    assert pos.value == 1
+
+
+def test_free_running_kb_reset_is_unchanged(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    base = _state(lib)
+    pos = ctypes.c_uint16.from_address(base + BUS0 + POS)
+    for _ in range(34):
+        s.tick(0, 13)
+    s.kb_reset(0)
+    assert s.stock_resets == 1                        # stock reset still runs
+    s.tick(0, 13)
+    assert pos.value == 0                             # and the loop restarts at once
+
+
+def test_kb_reset_leaves_stock_lfos_alone(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.synced[1] = 1
+    for _ in range(5):                                # bus 2 not on these sources
+        s.lib.pgm_div(ctypes.c_void_p(1))
+    s.kb_reset(1)
+    assert s.stock_resets == 1                        # synced stock LFO: stock reset
+
+
+def test_active_counts_down_when_the_source_stops(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.synced[0] = 1
+    s.tick(0, 13)
+    active = ctypes.c_uint16.from_address(_state(lib) + ACTIVE)
+    assert active.value == 2
+    s.lib.pgm_div(ctypes.c_void_p(0))
+    s.lib.pgm_div(ctypes.c_void_p(0))                 # source switched away: no pgm_source
+    assert active.value == 0
+    s.kb_reset(0)
+    assert s.stock_resets == 1
+
+
+def test_divider_calls_for_other_objects_are_passed_through(lib):
+    s = Synth(lib, ticks_per_cycle=10)
+    s.tick(0, 13)
+    ctypes.c_uint16.in_dll(lib, "div_due").value = 1
+    assert lib.pgm_div(ctypes.c_void_p(7)) == 1
+    fired = (ctypes.c_uint16 * 2).from_address(_state(lib) + FIRED)
+    assert fired[0] == 0 and fired[1] == 0

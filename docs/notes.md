@@ -880,3 +880,133 @@ a separate region) is open, and it matters for brick risk.
      the chosen target from s x that amount through the PGM path. Keeps a
      real knob (and its NRPN) for the amount, at the cost of that bus's
      pitch or filter modulation and a panel label that no longer matches.
+- **Clock dividers and the master clock (2026-12-11, traced).** One master
+  clock object at 0xA00C; every tempo-synced thing is a divider pointing at
+  it (word 0), set up by `fn_3e8d06(XAR4 = divider, XAR5 = 0xA00C)`: the
+  arp at 0xA324 (`fn_3dff37`) and each LFO object itself, engine + 0x7EA
+  (MOD 1) / + 0x858 (MOD 2) (`fn_3eab94`).
+  - **Master.** Internal clock: `fn_3e8b4d`, every control tick from
+    `fn_3da84f`, emits a pulse whenever NOW passes M+0x1A + M+0x18 (pulse
+    interval in µs, fractional carry in 0x1275E). External MIDI clock:
+    `fn_3e8a36` per incoming pulse (from 0x3E6B3E) times the pulses and
+    sets M+0xA, the grid origin, to the first pulse's time. M+7 is set
+    whether or not anything plays.
+  - **Divider** `fn_3e8bab`, returns 1 when a division boundary has just
+    passed. Internal: period D+0x10 = master period x factor D+0xE (redone
+    when the master period changes); due when NOW passes the deadline D+0x18
+    (last boundary D+0x1E, swing alternation D+0x13 through `fn_3e8aaa`).
+    External: counts master pulses, D+0x12 pulses per division. When the
+    master's grid origin M+0xA differs from the divider's copy D+8, the
+    divider re-anchors to it through `fn_3e8b18(ACC = anchor)`, which puts
+    the next boundary at anchor + a whole number of periods. So all dividers
+    share the master's grid.
+  - **Who re-anchors elsewhere.** `fn_3e8b18` has two callers: that
+    re-anchor and `fn_3eab81`, the LFO KB RESET (note-on, 0x3D9DE0 MOD 1 /
+    0x3D9DF2 MOD 2), which anchors the LFO's divider to NOW. The arp's
+    divider is never re-anchored to a key, so the arp stays on the grid,
+    while a synced LFO with KB RESET (stock shapes too) runs on a grid
+    shifted to the key press until the next tempo change.
+  - **The LFO tick** `fn_3eab53` calls its divider first (0x3EAB56); when
+    the bus is synced (flag via +0x5E) and the divider fired, it re-times
+    the waveform generator (+0x24) from the division period
+    (`fn_3e8aaa`), so a synced stock LFO's cycle is held to the divider.
+  - **SHFTRG/RND.WALK** keep their own phase from the generator's increment
+    and period, so they follow the tempo's rate but sit on no grid, and
+    with KB RESET they restart at the key. Grid version: when the bus is
+    synced, step when the bus's divider fires (capture `fn_3e8bab`'s result
+    at 0x3EAB56); on KB RESET leave the divider on the master grid (skip
+    `fn_3eab81`, or re-anchor with `fn_3e8b18(M+0xA)`) and restart the loop
+    at the next boundary. External MIDI clock works the same way, as its
+    dividers count master pulses. Free-running (SYNC off) is unchanged.
+    Built in `pgm_sources` (2026-12-11): `pgm_div` replaces the call at
+    0x3EAB56 and records fired[bus] (LFO object 0xCCAA / 0xCD18; other
+    objects pass through); `pgm_source` on a synced bus steps only on
+    fired; `pgm_kbr` (from the note-on hooks) skips `fn_3eab81` when the
+    source ran in the last tick on a synced bus, else calls it as before.
+    The SYNC flag is read through the LFO object's pointer at +0x5E.
+- **Arp note choice (2026-12-12, traced).** Each arp step, `fn_3df596`
+  (arp object 0xA300) gets the next note record from `fn_3df0fb(AL = last
+  note +0x48, XAR4 = arp)` and keeps it at +0x0E; `fn_3df2fb`/`fn_3df49b`
+  play it.
+  - **Held notes:** a linked list owned by the note manager at 0xB0C0, head
+    at +0x52C. Record: +0 next (32-bit), +4 note number, +9 a field that
+    `fn_3e53ba(XAR4 = 0xB0C0, AL = rec[9])` turns into "eligible" from two
+    globals (DP 0x2A9 @0xC, @0x13; looks like a keyboard-mode filter, not
+    traced further). The list is in played order.
+  - **`fn_3df0fb`:** after the sequencer test (`fn_3dee90`, 0x3DF129) and an
+    early return of +0x0E (when +0x5B and +0x4D are set), it dispatches on
+    the arp mode +0x58 at 0x3DF13C (MOVB XAR0,#0x58; MOV AL,*+XAR2[AR0];
+    CMPB AL,#3). +0x58 is the PATTERN knob (parameter 9, NRPN 409, six
+    values; manual p. 16): 0 UP, 1 DWN, 2 ORDR, 3 RND, 4 SEQ, 5 REC. 3 (RND)
+    takes a random number of steps along the list from the current record
+    (state at +0x12-+0x18); 0 and 1 (0x3DF14C, `CMPB AL,#1; SB LOS`) take
+    the nearest higher (direction +0x4B = 0) or lower note than the last by
+    pitch; 2 (ORDR) follows the list, which is in played order. (A first
+    version of this note had 0/1 and 2 the wrong way round.) It returns 0 at the end of a pass, and the caller then
+    runs `fn_3df082` (next octave, or turn round for BACK/FORTH). The
+    epilogue at 0x3DF2C0 returns XAR4.
+  - **Octaves:** `fn_3df041` steps the octave index +0x4D from 0 to the ARP
+    RANGE +0x4E (direction +0x4C) and sets the semitone offset +0x4F =
+    table[0x123E3 + index] (0, 12, 24), negated when +0x59 < 3. +0x59 is the ARP RANGE setting (parameter 5, NRPN
+    405, seven values: the manual's -2, -1, 0, +1, +2 octaves and the two
+    "0 and 2 octaves" modes), so values below 3 are the downward ranges.
+  - **A new note order** can sit at 0x3DF13C: a call that, when the mode is
+    on, picks a record itself, sets +0x4D/+0x4F for the octave the same way
+    `fn_3df041` does, and leaves through the epilogue (dropping its return
+    address); otherwise it redoes the three replaced instructions and
+    returns. As it never returns 0, the end-of-pass logic does not run.
+    Sequencer playback, the early return and stock modes are untouched.
+    Built in `arp_rhythm` (2026-12-12): `arp_loop_hook`
+    (arp_rhythm_stubs.asm) at 0x3DF13C, `arp_loop_pick` choosing by rank
+    in pitch order (ties in list order) without arrays, loop state at RAM
+    0x13EC8 (20 words, magic "LP"), parameters 56 (LOOP) and 57 (MUTATE).
+    The patch grew to 571 words (0x3E4470-0x3E46AA), so `diag_pwm` moved to
+    the end of the reclaimed block, 0x3E46C4-0x3E4760.
+- **Preset parameter count and more spare candidates (2026-12-12).** The
+  parameter table has 168 entries, 167 in use; 164 point into the stored
+  preset (cur - 0x2473), so they are saved with presets. 31 entries have
+  the do-nothing callback 0x3D8000. Used by the mods: 29, 31, 32, 33, 34,
+  54, 56, 57, 58. Vetted earlier and still free: 59, 75, 78 (14-bit), 14,
+  39, 64, 73, 74, 76, 77 (small). Not in the earlier list, no direct reads
+  of their current values in a DP-tracking scan: 14-bit 123, 125, 145, 147;
+  small 16, 28, 53 (2 values), 156 (4), 157 (25), 161, 162 (2). 152 (4
+  values) is read at 0x3E54F8, so it is not spare. Before using any of the
+  new ones: check the manual's NRPN list (NRPN = index + 400) for a name,
+  and test save and recall on the unit as was done for 34/54 and 33/58.
+  Manual check (2026-12-12): NRPN 523 (parameter 123) is listed as
+  RESERVED, like the ones in use, so 59, 75, 78 and 123 are the free 14-bit
+  slots. 525, 545 and 547 are not in the manual's table, but the table is
+  known to be cut off at 524 (amp EG and later parameters are missing; see
+  "Manual's MIDI tables"), so parameters 125 and up are most likely real
+  parameters the manual omits, read some way the DP scan does not see.
+  Treat 125, 145, 147, 156, 157, 161 and 162 as not spare. NRPN 416, 428
+  and 453 are ARP STEP 1 RESET, LFO 1 CLK SRC and LFO 2 CLK SRC in the
+  manual: real parameters with the do-nothing callback, read some other
+  way, so 16, 28 and 53 are not spare either. A do-nothing callback alone
+  never means unused. Free: 14-bit 59, 75, 78, 123; small 14, 39, 64, 73,
+  74, 76, 77 (all "(RESERVED)" in the manual). Some RESERVED rows (415,
+  519, 521, 522, 524) have real callbacks; leave them alone.
+- **From the manual (2026-12-12, Subsequent 37 manual, 2017 edition).**
+  - **PANEL (button 261):** selects PANEL performance mode (the sound
+    follows the knobs; non-knob settings and the sequence live in a
+    separate panel buffer; BANK + PANEL enters it without the sequence);
+    holding PANEL/INIT initialises the panel. So INIT is a panel-buffer
+    reset, not a preset load; its defaults are presumably the update's
+    "Init Preset" block, not yet traced. On hardware (2026-12-12), INIT leaves the
+    mods' settings off: slew 0, ARP RHYTHM and LOOP OFF, SHFT LEN 2 on both
+    buses.
+  - **CTRL4 SRC** (the fourth control factor, `fn_3d9864`/`fn_3d9855`):
+    BREATH (CC 2), FLT EG, AMP EG, LFO 1, LFO 2.
+  - **Arp:** PHASE RESET (global SEQ OPTIONS) OFF, the default: a note
+    played before the downbeat waits for the next beat, i.e. the arp keeps
+    to the grid, as the divider trace found. STEP 1 RESET limits KB RESET to
+    the first arp note.
+  - **Tuning scales:** 31 user one-octave scales (Phatty Tuner), RPN 3 to
+    select, MIDI Tuning Standard single-note and bulk 128-note tunings: a
+    pitch-table path in the firmware not traced yet (relevant to any
+    quantizer or alternative-tuning idea).
+  - **SysEx:** separate dumps for the edit buffer, its sequence, the current
+    preset, all presets and a bulk dump; a lead for the preset and sequence
+    layouts.
+  - **LEDs:** the KB OCTAVE LEDs show two brightness levels (dim one octave,
+    bright two), so per-LED brightness exists on the panel side.

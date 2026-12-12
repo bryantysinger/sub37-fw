@@ -19,6 +19,8 @@ HERE = Path(__file__).resolve().parent
 NAME = "arp_rhythm"
 BASE_VERSION = "1.2.0"
 STEP_CALL, STOCK_STEP = 0x3DFDE5, 0x3DF596      # fn_3dfd53 -> fn_3df596 (arp step)
+# fn_3df0fb's dispatch on the arp mode: MOVB XAR0,#0x58; MOV AL,*+XAR2[AR0]; CMPB AL,#3
+MODE_SITE, MODE_WORDS = 0x3DF13C, [0xD058, 0x9292, 0x5203]
 
 # Panel: a new ARP RHYTHM page, linked from line 7 of PRESET EDIT 1.
 PARENT_PAGE = 0xBC84
@@ -26,6 +28,8 @@ ROWS = [
     {"label": "STEPS:", "options": ["OFF"] + [f"{n:3d}" for n in range(2, 17)], "param": 29},
     {"label": "HITS:", "options": [f"{n:2d}" for n in range(1, 17)], "param": 31},
     {"label": "ROTATE:", "options": [f"{n:2d}" for n in range(0, 16)], "param": 32},
+    {"label": "LOOP:", "options": ["OFF"] + [f"{n:3d}" for n in range(2, 17)], "param": 56},
+    {"label": "MUTATE:", "options": [f"{n:2d}" for n in range(0, 16)], "param": 57},
 ]
 
 
@@ -49,8 +53,8 @@ def main() -> int:
         sys.exit("set TI_CGT_C2000 to the TI C2000 code generation tools directory")
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--abi=eabi",
-         f"-I{cgt / 'include'}", f"{NAME}.c", "-z", f"{NAME}.cmd",
-         "--entry_point=arp_rhythm_step", "--rom_model", "--disable_auto_rts",
+         f"-I{cgt / 'include'}", f"{NAME}.c", f"{NAME}_stubs.asm", "-z", f"{NAME}.cmd",
+         "--entry_point=arp_rhythm_step", "--retain=arp_loop_hook", "--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -76,13 +80,17 @@ def main() -> int:
     spec = {
         "name": NAME,
         "short": "arp",
-        "description": "Euclidean rhythm for the arpeggiator (STEPS/HITS/ROTATE per preset; "
+        "description": "Euclidean rhythm and LOOP note order for the arpeggiator (STEPS/HITS/ROTATE, "
+                       "LOOP/MUTATE per preset; "
                        "needs the matching panel image, see panel_edits.json)",
         "base_version": BASE_VERSION,
         "blocks": [{"addr": f"{s:#x}", "words": hexwords([mem[a] for a in range(s, e + 1)]),
                     "expect": "reclaimed:sscanf"} for s, e in runs],
         "hooks": [{"label": "arp step call (fn_3dfd53 -> fn_3df596)", "addr": f"{STEP_CALL:#x}",
-                   "old": hexwords(lcr(STOCK_STEP)), "new": hexwords(lcr(sym("arp_rhythm_step")))}],
+                   "old": hexwords(lcr(STOCK_STEP)), "new": hexwords(lcr(sym("arp_rhythm_step")))},
+                  {"label": "arp next note: mode dispatch in fn_3df0fb (LOOP order)",
+                   "addr": f"{MODE_SITE:#x}", "old": hexwords(MODE_WORDS),
+                   "new": hexwords(lcr(sym("arp_loop_hook")) + [0x7700])}],
     }
     (HERE / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
     panel = {

@@ -86,6 +86,8 @@ class Emu:
         self.f = [0] * 8
         self.cmp = (0, 0)
         self.tc = 0
+        self.sxm = 1                       # sign-extension mode (SETC/CLRC SXM)
+        self.fcmp = 0
         self.stubs = {}
         self.writes = []
 
@@ -278,21 +280,41 @@ class Emu:
     def exec(self, pc, mn, ops):
         o = [x.strip() for x in re.split(r",(?![^\[]*\])", ops)] if ops else []
         g, s = self.get, self.set
+        if mn in ("MOV", "ADD", "SUB") and o and o[0] == "ACC" and "<<" in o[-1]:
+            src, sh = (x.strip() for x in o[-1].split("<<"))
+            v = self.val(src, 1) & 0xFFFF
+            if self.sxm:
+                v = s16(v)
+            v <<= int(sh, 0)
+            s("ACC", v if mn == "MOV" else g("ACC") + (v if mn == "ADD" else -v))
+            self.setcmp(g("ACC"), 0, bits=32)
+            return None
         if mn in ("SB", "SBF", "B"):
             return pc + int(o[0], 0) if self.cond(o[1]) else None
+        if mn == "LB":
+            return self.r["XAR" + o[0][4]] if o[0].startswith("*XAR") else int(o[0], 16)
         if mn == "BANZ":
             ar = o[1].rstrip("-")
             v = g(ar)
             s(ar, v - 1)
             return pc + int(o[0], 0) if v != 0 else None
         if mn == "LCR":
-            tgt = self.r["XAR" + o[0][4]] if o[0].startswith("*XAR") else int(o[0][3:], 16)
+            if o[0].startswith("*XAR"):
+                tgt = self.r["XAR" + o[0][4]]
+            else:
+                tgt = int(o[0][3:], 16) if o[0].startswith("fn_") else int(o[0], 16)
             self.r["SP"] += 2
             self.wr32(self.r["SP"] - 2, pc + self.size[pc])
             return tgt
+        if mn == "POP" and o[0] == "RPC":  # return addresses live on the stack here
+            self.r["SP"] -= 2
+            return None
         if mn in ("LRETR",):
             self.r["SP"] -= 2
             return self.rd32(self.r["SP"])
+        if mn in ("SETC", "CLRC") and "SXM" in ops:
+            self.sxm = 1 if mn == "SETC" else 0
+            return None
         if mn in ("EALLOW", "EDIS", "SPM", "SETC", "CLRC", "NOP", "IACK"):
             return None
         if mn == "MOVW" and o[0] == "DP":
@@ -328,8 +350,11 @@ class Emu:
         if mn == "MOV":
             d, src = o[0], o[1]
             if d == "ACC":
-                v = s16(self.val(src, 1)) & 0xFFFFFFFF
+                v = self.val(src, 1) & 0xFFFF
+                if self.sxm:
+                    v = s16(v) & 0xFFFFFFFF
                 s("ACC", v)
+                self.setcmp(v, 0, bits=32)
                 return None
             v = self.val(src, 1)
             self.store(d, v, 1)
@@ -349,18 +374,22 @@ class Emu:
                 v = -v
             s(d, g(d) + v)
             return None
-        if mn == "ADD":
+        if mn in ("ADD", "SUB"):
             d, src = o
             v = self.val(src, 1)
+            if mn == "SUB":
+                v = -v
             if self.isreg(d):
                 s(d, g(d) + v)
+                if d in ("AL", "AH"):
+                    self.setcmp(g(d), 0)
             else:
                 a = self.addr(d, 1)
                 self.wr(a, self.rd(a) + v)
             return None
-        if mn == "INC":
+        if mn in ("INC", "DEC"):
             a = self.addr(o[0], 1)
-            self.wr(a, self.rd(a) + 1)
+            self.wr(a, self.rd(a) + (1 if mn == "INC" else -1))
             return None
         if mn == "ADDL":
             d, src = o
@@ -371,11 +400,19 @@ class Emu:
                 a = self.addr(d, 2)
                 self.wr32(a, self.rd32(a) + v)
             return None
+        if mn == "ADDU":
+            s(o[0], g(o[0]) + (self.val(o[1], 1) & 0xFFFF))
+            return None
         if mn == "ADDUL":
             s(o[0], g(o[0]) + self.val(o[1], 2))
             return None
         if mn == "SUBL":
-            s(o[0], g(o[0]) - self.val(o[1], 2))
+            v = self.val(o[1], 2)
+            if self.isreg(o[0]):
+                s(o[0], g(o[0]) - v)
+            else:
+                a = self.addr(o[0], 2)
+                self.wr32(a, self.rd32(a) - v)
             return None
         if mn == "LSL":
             s(o[0], g(o[0]) << int(o[1], 0))
@@ -399,6 +436,9 @@ class Emu:
         if mn == "CMP":
             self.setcmp(self.val(o[0], 1), self.val(o[1], 1))
             return None
+        if mn == "TEST" and o[0] == "ACC":
+            self.setcmp(g("ACC"), 0, bits=32)
+            return None
         if mn == "TBIT":
             self.tc = self.val(o[0], 1) >> int(o[1][1:], 0) & 1
             return None
@@ -414,6 +454,9 @@ class Emu:
             else:
                 a = self.addr(d, 1)
                 self.wr(a, self.rd(a) & k if mn == "AND" else self.rd(a) | k)
+            return None
+        if mn == "ANDB":
+            s(o[0], g(o[0]) & int(o[1][1:], 0))
             return None
         if mn == "ORB":
             s(o[0], g(o[0]) | int(o[1][1:], 0))
@@ -434,7 +477,50 @@ class Emu:
             r = {"MPYF32": a * b, "ADDF32": a + b, "SUBF32": a - b}[mn]
             s(o[0], f2u(r))
             return None
+        if mn in ("MPYU", "MPY") and o[1] == "T":
+            a, b = g("T"), self.val(o[2], 1)
+            if mn == "MPY":
+                a, b = s16(a), s16(b)
+            s(o[0], a * b)
+            return None
+        if mn in ("IMPYXUL", "IMPYL"):
+            a = s32(g("XT"))
+            b = self.val(o[2], 2)
+            b = b & 0xFFFFFFFF if mn == "IMPYXUL" else s32(b)
+            s(o[0], a * b)
+            return None
+        if mn == "CMPF32":
+            a = u2f(g(o[0]))
+            b = u2f(int(o[1][1:], 0) << 16) if o[1].startswith("#") and not o[1].startswith("#0.") \
+                else (float(o[1][1:]) if o[1].startswith("#") else u2f(g(o[1])))
+            self.fcmp = (a > b) - (a < b)
+            return None
+        if mn == "MOVST0":                 # float flags to ST0 (NF, ZF)
+            self.cmp = (self.fcmp, self.fcmp)
+            return None
+        if mn in ("MAXF32", "MINF32"):
+            a, b = u2f(g(o[0])), u2f(g(o[1]))
+            s(o[0], f2u(max(a, b) if mn == "MAXF32" else min(a, b)))
+            return None
+        if mn in ("ABSF32", "NEGF32"):
+            a = u2f(g(o[1]))
+            s(o[0], f2u(abs(a) if mn == "ABSF32" else -a))
+            return None
+        if mn == "EINVF32":
+            a = u2f(g(o[1]))
+            s(o[0], f2u(1.0 / a if a else float("inf")))
+            return None
+        if mn in ("F32TOUI32", "F32TOI32", "F32TOI16", "F32TOI16R", "F32TOUI16"):
+            a = u2f(g(o[1]))
+            v = round(a) if mn.endswith("R") else int(a)
+            s(o[0], v & 0xFFFFFFFF)
+            return None
+        if mn in ("I32TOF32", "I16TOF32", "UI16TOF32"):
+            v = self.val(o[1], 2 if mn == "I32TOF32" else 1)
+            v = s32(v) if mn == "I32TOF32" else (s16(v) if mn == "I16TOF32" else v & 0xFFFF)
+            s(o[0], f2u(float(v)))
+            return None
         if mn == "UI32TOF32":
-            s(o[0], f2u(float(g(o[1]))))
+            s(o[0], f2u(float(self.val(o[1], 2) & 0xFFFFFFFF)))
             return None
         raise NotImplementedError(f"{pc:#x} {mn} {ops}")
