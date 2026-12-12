@@ -1071,9 +1071,9 @@ a separate region) is open, and it matters for brick risk.
     0x14A8, display sp + 0x1704), feeds the value cache with `fn_4280`,
     presses buttons through `fn_112c` and renders `fn_32a4`'s frame buffer
     to a PNG.
-  - Size: the patched panel image is 65,488 bytes, 48 short of 64 KiB, where
-    `images.ihex_lines` stops (no extended-address records). The next panel
-    addition needs those, or space found.
+  - Size: the patched panel image is 65,496 bytes. 64 KiB is not a limit of
+    the update path (see "Panel update path" below); `images.ihex_lines` now
+    wraps line addresses past it.
   - `info` replaces the PRESET-hold test at 0x1350 (MIDI held: switch, or go
     home with it on), the MIDI press test at 0x153C (now on release), the
     page pick at 0x7138, the drawer's first page compare at 0x3330 (info
@@ -1091,3 +1091,22 @@ a separate region) is open, and it matters for brick risk.
   - Emulation detail: the GPIO reads 0 (every button down) while booting, so
     the renderer clears the handler's previous-buttons word before the first
     tick; otherwise that tick releases every button, MIDI included.
+- **Panel update path (2026-12-12).** The main processor flashes the panel
+  through the TM4C's ROM boot loader. The step 3 announce (0x31 branch of
+  `fn_3e7791`) resets the panel (`fn_3e62f5`) and sends one
+  COMMAND_DOWNLOAD (`fn_3e61f8`: packet size 0x0B, checksum, 0x21, 32-bit
+  address and 32-bit size, big-endian) for address 0 and the image length
+  from header words 12-13 (32 bits). Each panel record (0x33) of step 4 goes
+  to `fn_3e5f50`, which parses the line text (`fn_3eb890`, parser object
+  0x12780) and, for a data record, sends its bytes with `fn_3e6292`
+  (callback 0x3E62DF at object + 4); the line's 16-bit address is stored but
+  not used to place the data, and the record's own address is not read. A
+  type 04 record is understood (32-bit segment, object + 0xB4, count at + 8)
+  but its callback (0x3E62E9 at object + 2) sends a new COMMAND_DOWNLOAD for
+  segment 0's address and the length received so far, which would restart
+  the write; Moog's images have none. So a panel image past 64 KiB needs
+  only wrapped line addresses and no type 04 records (`images.ihex_lines`;
+  limit set at 128 KiB, the smaller TM4C123 flash). The panel firmware writes
+  flash only once, to commit BOOTCFG (the boot-loader pin; 0x3DC4 area), and
+  keeps nothing else in flash. Hardware check: `patches/pad_test` pads the
+  image with 0xFF to 72 KiB (not yet flashed).

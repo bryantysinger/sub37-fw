@@ -101,13 +101,25 @@ def panel_image_from_message(fm: FlashMessage) -> bytes:
     return bytes(mem[a] for a in range(len(mem)))
 
 
+PANEL_FLASH_MAX = 0x20000      # smallest TM4C123 flash (128 KB); the part is not pinned down
+
+
 def ihex_lines(image: bytes) -> List[str]:
-    if len(image) > 0x10000:
-        raise ValueError("images over 64 KB would need extended-address records; not implemented")
+    """Intel HEX lines of a panel image, data records only. Past 64 KB the
+    16-bit line address wraps, with no extended-address (type 04) records:
+    the main processor sends the panel's ROM boot loader one download command
+    (address 0, the whole length from the announce header) and then streams
+    each line's data in order, ignoring the line address; a type 04 record
+    would make it send a new download command from address 0 with the length
+    seen so far (callback 0x3E62E9), restarting the write. See docs/notes.md,
+    "Panel update path"."""
+    if len(image) > PANEL_FLASH_MAX:
+        raise ValueError(f"panel image of {len(image)} bytes exceeds {PANEL_FLASH_MAX} bytes of flash")
     out = []
     for off in range(0, len(image), PANEL_LINE):
         chunk = image[off:off + PANEL_LINE]
-        rec = bytes([len(chunk), off >> 8, off & 0xFF, 0]) + chunk
+        a = off & 0xFFFF
+        rec = bytes([len(chunk), a >> 8, a & 0xFF, 0]) + chunk
         out.append(":" + rec.hex().upper() + f"{(-sum(rec)) & 0xFF:02X}\n")
     out.append(":00000001FF\n")
     return out
