@@ -1,0 +1,27 @@
+{
+  "name": "arp_led",
+  "short": "led",
+  "description": "ARP RATE LED blinks only while the arp or sequencer is playing (on, with notes held or latched), in short flashes; stock blinks it at the tempo even with the arp off, on for half of each beat",
+  "base_version": "1.2.0",
+  "blocks": [
+    {
+      "addr": "0x3ebf4e",
+      "words": "2901 ff40 8aa9 ff20 7530 0fa4 6603 8f00 7530 bda4 a31c 0006 f5a8 a357 6107 f5a8 a349 6104 76fd f776 3e67 0006",
+      "expect": "reclaimed:sscanf"
+    }
+  ],
+  "hooks": [
+    {
+      "label": "arp tick: ARP RATE LED on at each beat (fn_3dfd53 -> fn_3df776)",
+      "addr": "0x3dfdec",
+      "old": "767d f776",
+      "new": "767e bf5a"
+    },
+    {
+      "label": "arp tick: LED on-time = beat period / 2 (MOVB XAR0,#0x1C; SFR ACC,1; MOVL *+XAR2[AR0],ACC)",
+      "addr": "0x3dfdf2",
+      "old": "d01c ff40 1e92",
+      "new": "767e bf4e 7700"
+    }
+  ]
+}

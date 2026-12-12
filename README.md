@@ -22,6 +22,8 @@ flash it the usual way; Moog's update puts the synth back to stock.
 - **TIMING page:** tempo to a tenth of a BPM, clock source, arp division,
   and both LFO rates in Hz or as divisions; tempo settable in whole BPM, and
   the ARP RATE knob snaps to whole BPM.
+- **Fix:** the ARP RATE LED no longer blinks when nothing is playing, and
+  its flashes are short, so it no longer outshines the other LEDs.
 
 The synth behaves as stock until you use a mod, with two small exceptions:
 the ARP RATE knob snaps to whole BPM, and HI RANGE acts when released
@@ -67,6 +69,7 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
     --patch patches/knob_latch/knob_latch.json \
     --patch patches/lfo_slew/lfo_slew.json \
     --patch patches/lfo_range/lfo_range.json \
+    --patch patches/arp_led/arp_led.json \
     --patch patches/pgm_sources/pgm_sources.json \
     --patch patches/arp_rhythm/arp_rhythm.json \
     --patch patches/info/info.json \
@@ -75,7 +78,7 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
     --panel-patch patches/info/panel_edits.json -o out
 ```
 
-This writes four files, `out/s37-120-hx-kl-slew-rng-pgm-arp-info-pnl-1.syx`
+This writes four files, `out/s37-120-hx-kl-slew-rng-led-pgm-arp-info-pnl-1.syx`
 to `...-4.syx`: the version, each patch's short name, and the update step.
 `--name` sets your own stem. Step 1 is always Moog's own (the tool says
 "identical to stock"). To build only some mods, leave out their lines; see
@@ -99,7 +102,7 @@ using the files you built:
 
 The full build changes both processors, so it needs all four steps. A build
 of only main-processor mods (`hexscan`, `knob_latch`, `lfo_slew`,
-`lfo_range`) needs only steps 1 and 2, and a panel-only build only steps 3
+`lfo_range`, `arp_led`) needs only steps 1 and 2, and a panel-only build only steps 3
 and 4; both shortcuts have been tested. After rebuilding for a newer version
 of this repository, you only need to send the steps whose files changed
 (compare `shasum -a 256` of the new and old files). On a Mac, steps 1 and 2
@@ -339,6 +342,12 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   The HI RANGE LED blinks while slow. A short press toggles normal and HI
   as before, on release instead of press. The range is the stock parameter,
   so it is saved with presets. Needs `hexscan`.
+- `arp_led` (1.2.0): fixes the ARP RATE LED blinking at the tempo with the
+  arpeggiator and sequencer off (a Moog-confirmed bug since 1.0.2). It now
+  blinks only while the arp or sequencer is playing (on, with notes held or
+  latched), in short flashes (at most 30 ms instead of half of each beat),
+  since the LED cannot follow the brightness setting. 22 words; needs
+  `hexscan`.
 - `pgm_sources` (1.2.0): the two PGM sources ([The mods](#the-mods)). Needs
   `hexscan` and `lfo_slew`, plus a panel edit applied with `--panel-patch`:
 

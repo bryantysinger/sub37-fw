@@ -142,3 +142,16 @@ def test_short_press_from_slow_goes_to_normal(lib):
     s.button(0, True)
     s.advance(200_000)
     assert s.button(0, False) == 1                                # from normal: stock toggle as before
+
+
+def test_arp_led_spec():
+    """arp_led: the beat's LED-on call and the on-time store are hooked; the
+    code itself runs in tests/test_arp_led.py."""
+    import json
+    spec = json.loads((SRC.parents[1] / "arp_led" / "arp_led.json").read_text())
+    hooks = {h["addr"]: (h["old"], h["new"]) for h in spec["hooks"]}
+    assert hooks["0x3dfdec"][0] == "767d f776"              # LCR fn_3df776 (LED on)
+    assert hooks["0x3dfdf2"][0] == "d01c ff40 1e92"         # +0x1C = period >> 1
+    assert hooks["0x3dfdf2"][1].endswith("7700")            # LCR + NOP fills 3 words
+    words = spec["blocks"][0]["words"].split()
+    assert len(words) <= 23                                 # the run at 0x3EBF4E

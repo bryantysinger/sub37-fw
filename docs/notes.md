@@ -343,8 +343,8 @@ a separate region) is open, and it matters for brick risk.
   OSC level); entries 0, 2, 3, 4, 6, 7, 10, 13 and 14 gate or change the
   audio (mixer and VCA-type levels, not yet told apart); entries 5, 8 and
   12 had no audible effect in that patch. No entry reaches the arpeggiator
-  RATE LED, so that LED (and its brightness bug) belongs to the panel
-  processor. The MOD 2 LED reaches its PWM without the LED-object path the
+  RATE LED: it is a plain pin, GPIO 58 on the main processor (see "ARP RATE
+  LED" below), not a panel LED as first concluded here. The MOD 2 LED reaches its PWM without the LED-object path the
   MOD 1 LED uses, a candidate for the old "MOD 2 LED is choppy" reports.
 - **Presets and the reserved parameters.** Each parameter's table entry
   points (words 6-7) into a stored-preset copy at 0xA5C0, a fixed 0x2473
@@ -782,3 +782,101 @@ a separate region) is open, and it matters for brick risk.
   called every main-loop pass from 0x3EB246, and `fn_3dc59a` (0x3DC5A8),
   run only at start-up and on some UI changes. `lfo_range` polls holds and
   blinks at the first; hooked at the second, holds never fired.
+- **ARP RATE LED (2026-12-11).** An LED object at 0x106C2 (synth + 0x3642),
+  bound by `fn_3ed26a(AL = 58, AH = 900, AR5 = 1)` in the UI init at
+  0x3DD739 to GPIO 58 on the main processor, a plain pin with no PWM, so
+  the LED brightness setting (global at 0xAC3E) cannot dim it; the panel and
+  the ePWM-driven LEDs are dimmed, this one is just on or off. (`fn_3ed26a`
+  binds LED objects to main GPIO pins through `fn_3e67f0`; KNOB SHIFT's LED
+  is GPIO 42 the same way.) `fn_3df776(AL)` turns it on (1) or off, gated
+  only by the UI-ready flag at 0x11E94. The arp tick `fn_3dfd53` turns it on
+  at every master clock beat (0x3DFDEC, after `fn_3e8a1f` on 0xA00C) and off
+  after its on-time (0x3DFD75); the master clock always runs, hence the
+  blinking with the arp off. `arp_led` passes the beat call on only while
+  arp object +0x57 (arp on) and +0x49 (notes held; note-off leaves it set
+  while LATCH, +0x56, is on) are both set, the test `fn_3df596` makes before
+  stepping the arp or sequencer. A first version tested the master clock's
+  running flag 0xA00C + 7, which is set with the arp off too (blinked on
+  hardware regardless). The on-time is arp object +0x1C (µs), written at
+  each beat as the clock's period (`fn_3e8d03` on +0x24) >> 1 at
+  0x3DFDF2-0x3DFDF4 and used only by the LED-off test at 0x3DFD6B (on until
+  NOW passes +0x42 + +0x1C); `arp_led` replaces the store with a call that
+  caps it at 30 ms. The brightness global 0xAC3E (256 steps, in the global
+  table at 0x3EF244) has no direct reader in the main image; how it reaches
+  the other LEDs is not traced. Dimming would need software PWM on
+  GPIO 58, for example from the 13.3 kHz control tick.
+- **How modulation reaches its destinations (2026-12-11, traced).**
+  Two processors share the work. The CLA (the F2806x's control-law
+  coprocessor) does the bus arithmetic in a small graph interpreter; the
+  C28x control tick `fn_3da3fc` (engine object 0xC4C0, called from the
+  ISR via `fn_3da84f`) computes the sources and applies the results.
+  - **CLA program.** `fn_3e30e7` copies flash 0x3EDD14-0x3EE67F to CLA
+    program RAM at 0x9000 and sets the task vectors (task 7 at 0x901E is the
+    interpreter; task 8 at 0x9000). `fn_3e2ae0` wires the graph in CLA data
+    RAM (0x8000-0x8FFF) at start-up. `analysis/cla_graph.py` reruns that
+    wiring in `analysis/c28x_textemu.py` (a text-level C28x interpreter for
+    the instructions it uses) and prints the graph; `--cla-dis` writes a CLA
+    disassembly with TI's dis2000.
+  - **Graph.** A ring of 16 chains headed at 0x81E0; each chain is a linked
+    list of nodes `[next, MSTF (2 words; handler address in bits 12-27),
+    operands...]`, and many chains share their tails. Handler 0x9090 is a
+    multiply, `out (node+8) = *a x *b`; handler 0x9196 is a control factor,
+    `out (node+10) = *k + (*v - *k) x *amt`.
+  - **Bus fields** (MOD 1 at 0x80C0, MOD 2 at 0x80DA, same layout):
+    +0 source value (`fn_3da088`, written by the tick), +2 the constant 1.0,
+    four (amount, value) control pairs at +4/+6, +8/+A, +C/+E, +10/+12, then
+    +14 PITCH AMT, +16 FILTER AMT, +18 PGM/DEST AMT. The fourth control value
+    (+12) is picked from filter EG, amp EG, LFO 1, LFO 2 or another source by
+    `fn_3d9864` (MOD 1) / `fn_3d9855` (MOD 2), inverted when a bipolar
+    setting is below centre.
+  - **Per-bus chain (MOD 1; MOD 2 is +0x1E for outputs).** Four control
+    factors, each 1 + (value - 1) x amount (nodes 0x8280-0x82AA), multiplied
+    together and by the source into s = 0x8326 (MOD 2: 0x834E). Then three
+    multiplies: PITCH 0x8358 = s x PITCH AMT, FILTER 0x8362 = s x FILTER
+    AMT, DEST 0x836C = s x PGM AMT. Nothing else in the graph reads these.
+  - **Amount callbacks** (`fn_3d8b8c` curve): NRPN 445/470 PITCH AMT,
+    k = 0.25 then x 60.0, into +14; 446/471 FILTER AMT, k = 0.25, into +16;
+    444/469 PGM AMT, k = 0.3 (0x3E99999A), into +18. (The `fn_3d8b8c`
+    entry above gives 0.25 for all three; PGM AMT is 0.3.)
+  - **Pitch** (C28x `fn_3d9747`): OSC 1 = base + MOD 1 PITCH (unless the
+    bus's oscillator select +0x5C3 is 2) + MOD 2 PITCH (unless +0x5C4 is 2);
+    OSC 2 likewise unless the select is 1; each clamped to 0-127. The reads
+    are at 0x3D976A/0x3D9789 (MOD 1) and 0x3D9775/0x3D9791 (MOD 2).
+  - **Filter** (C28x `fn_3d9873`, after the tick): cutoff = filter EG
+    (+0x6C6) x EG amount (+0xA86) + base (+0x558) + MOD 1 FILTER (0x8362)
+    + MOD 2 FILTER (0x8380), clamped to 0-1 and written through `fn_3e9052`
+    to +0x9FA.
+  - **DEST** (C28x tick): R1H = 0x836C, then a switch on MOD 1 DEST
+    (+0x5D7) at 0x3DA7B4; MOD 2 uses 0x838A and +0x5D8 at 0x3DA4A0. Value 6
+    is PGM. OSC 1/2 wave add into +0x540/+0x542; EG TIME writes a factor to
+    +0xC (MOD 1) / +0x14 (MOD 2); the other LFO's rate goes through the
+    parameter entry for LFO RATE (0x11620) or its synced rate (0x11648).
+  - **PGM path.** MOD 1 keeps the target's parameter-table entry at +0x12
+    and an integer offset at +0x10 (MOD 2: +0x1A and +0x18); offset =
+    round(range x DEST). `fn_3d9695(AL = offset, XAR5 = entry)` sets the
+    effective value to stored + offset, clamped, and runs the parameter's
+    own callback on change. The tick runs in three phases (counter +0xB);
+    MOD 2 applies at 0x3DA459 and MOD 1 at 0x3DA839. When both buses are on
+    PGM with the same target, flag +0x548 is set (`fn_3d8d9d` region,
+    0x3D8DCF) and MOD 1's call applies the sum of both offsets while MOD 2
+    skips its own.
+- **More simultaneous destinations: options (not built).**
+  The per-bus modulation signal before the amounts, s (0x8326 / 0x834E),
+  is in shared RAM, so the C28x can make a further destination from it
+  without touching the CLA program.
+  1. A second PGM slot per bus: an entry pointer, an offset = range x s x
+     amount2, and one more `fn_3d9695` call per bus in a tick phase. Amount2
+     and the target need menu entries and reserved preset parameters.
+     Complications: a target shared with another slot must sum offsets the
+     way +0x548 does; a slot that changes target must put the old parameter
+     back (call `fn_3d9695` with 0 before switching); each change runs the
+     target's callback in the tick, so measure the tick load first.
+  2. Repurpose a bus's PITCH or FILTER amount as a send: when a per-bus
+     menu option is on, the two stores to that field in the bus's amount
+     callbacks (`fn_3d9131` for MOD 1, `fn_3d8d17` for MOD 2; NRPN entry
+     callbacks 0x3D9180/0x3D8D66 PITCH, 0x3D9166/0x3D8D4C FILTER) put the
+     curve value in a new field and write 0 to +14 or +16, so the CLA's pitch or filter output is 0 and
+     the stock pitch and cutoff code needs no change. The tick then drives
+     the chosen target from s x that amount through the PGM path. Keeps a
+     real knob (and its NRPN) for the amount, at the cost of that bus's
+     pitch or filter modulation and a panel label that no longer matches.

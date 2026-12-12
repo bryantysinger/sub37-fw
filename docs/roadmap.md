@@ -19,11 +19,17 @@ later Moog releases), and from the project's Discord.
 
 ## Small, in traced code (next candidates)
 
-- **Arp RATE LED ignores the editor's LED brightness.** Not a main-processor
-  PWM output (`diag_pwm` map), so it is driven by the panel processor; the
-  brightness setting is the global at 0xAC3E (0-255). Trace on the panel.
-- **Arp RATE LED keeps blinking when the arp/sequencer is off.** Moog-confirmed
-  bug, requested since 1.0.2. Untraced; start from the LED driver.
+- **Arp RATE LED ignores the editor's LED brightness.** The LED is GPIO 58
+  on the main processor, a plain pin with no PWM. First try (in `arp_led`):
+  short flashes, the on-time capped at 30 ms instead of half the beat, which
+  reads as dimmer. If that is not enough, dimming needs software PWM (the
+  13.3 kHz control tick could give 16 levels at about 800 Hz); measure the
+  audio for leakage against a stock build before keeping it. Where the stock
+  code applies the brightness setting (global 0xAC3E, 256 steps, set by the
+  editor) to the other LEDs is not traced.
+- **Arp RATE LED keeps blinking when the arp/sequencer is off** (built:
+  `arp_led`). Moog-confirmed bug since 1.0.2; the LED now blinks only while
+  the arp or sequencer is playing.
 - **LFO fade-in (delay/attack) and one-shot LFO.** Repeated forum requests.
   Fade-in is post-processing on the LFO output, next to `lfo_slew`'s hook at
   0x3EAB79. One-shot: the generator only resets its phase at the wrap when
@@ -103,6 +109,12 @@ screen or a brief readout while turning RATE.
   words), use `analysis/c28x_reach.py` to size code reachable only through
   stock things we can give up: factory/test routines, assert strings (one
   word per character), unused features.
+- **More simultaneous mod destinations.** Feasible without touching the CLA
+  program: each bus's modulation signal before the amounts is in shared RAM,
+  and the PGM destination is a generic stored + offset path (`fn_3d9695`).
+  Either a second PGM slot per bus, or a bus's PITCH/FILTER amount
+  repurposed as a send. Traced and laid out in notes.md ("How modulation
+  reaches its destinations", "More simultaneous destinations").
 - **Knob dispatcher:** one hook per knob call site shared by several mods,
   when two mods need the same site.
 
