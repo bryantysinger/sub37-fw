@@ -115,12 +115,11 @@ screen or a brief readout while turning RATE.
   everyday build uses 2,384 of about 4,390 C28x words (2,006 free after
   PING's removal; largest run 453, about 296 with `diag_pwm`); RAM and
   panel flash have ample room.
-- **Panel flash (64 KiB, 40 bytes free).** The panel part has 64 KiB of
-  flash (a 72 KiB image was refused, 2026-12-12), and the everyday build is
-  40 bytes short of it. Before more panel work: let `panelpatch` reuse the
-  space of what it supersedes (old record lists, templates, items), then a
-  reachability pass on the panel code for unused stock code and data, as
-  `hexscan` did on the main side.
+- **Panel flash (64 KiB).** The everyday image is 63,312 bytes (2,224
+  free) with dead stock code and superseded copies reused (notes.md, "Panel
+  free space"); UDF-fill test image built, not yet on hardware. More, if
+  needed: unused stock data (strings, pages no menu reaches), which needs a
+  data reachability pass.
 - **More reclaimable code:** before space gets tight (under about 500
   words), use `analysis/c28x_reach.py` to size code reachable only through
   stock things we can give up: factory/test routines, assert strings (one

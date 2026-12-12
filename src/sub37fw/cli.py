@@ -120,19 +120,20 @@ def cmd_build(a) -> int:
         if a.panel:
             new_panel, panel_desc = Path(a.panel).read_bytes(), a.panel
         else:
-            new_panel, names = panel_stock, []
+            specs, names = [], []
             for path in a.panel_patch:
                 spec = panelpatch.load(path)
                 if spec.get("base_version") != a.version:
                     print(f"{path} is built for {spec.get('base_version')}, not {a.version}", file=sys.stderr)
                     return 2
-                try:
-                    new_panel = panelpatch.apply(new_panel, spec)
-                except panelpatch.PanelPatchError as e:
-                    print(f"cannot apply panel edits: {e}", file=sys.stderr)
-                    return 2
+                specs.append(spec)
                 names.append(spec["name"])
-            panel_desc = "edits from " + ", ".join(names)
+            try:
+                new_panel = panelpatch.apply_all(panel_stock, specs, fill_free=a.panel_fill_free)
+            except panelpatch.PanelPatchError as e:
+                print(f"cannot apply panel edits: {e}", file=sys.stderr)
+                return 2
+            panel_desc = "edits from " + ", ".join(names) + (", free space filled with UDF" if a.panel_fill_free else "")
         if new_panel != panel_stock:
             # The synth ignores the step 3 announce checksum (tested 2026-12-06),
             # so a modified image is announced with the plain header sum and its
@@ -181,6 +182,8 @@ def main(argv=None) -> int:
     p.add_argument("--panel", help="flat ARM (panel) image; steps 3 and 4 are rebuilt if it differs from stock")
     p.add_argument("--panel-patch", action="append",
                    help="panel edits (JSON, e.g. patches/pgm_sources/panel_edits.json) applied to the stock panel image")
+    p.add_argument("--panel-fill-free", action="store_true",
+                   help="test build: fill the panel's unused free space with UDF (faults if executed)")
     p.add_argument("--name", help="file name stem (default s37-<version>-<patches>); files are <stem>-<step>.syx")
     p.add_argument("-o", "--out", required=True)
     p.set_defaults(func=cmd_build)

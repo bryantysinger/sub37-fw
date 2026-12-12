@@ -1071,9 +1071,9 @@ a separate region) is open, and it matters for brick risk.
     0x14A8, display sp + 0x1704), feeds the value cache with `fn_4280`,
     presses buttons through `fn_112c` and renders `fn_32a4`'s frame buffer
     to a PNG.
-  - Size: the patched panel image is 65,496 bytes, 40 short of 64 KiB, which
-    is the panel processor's flash (see "Panel update path" below): a hard
-    ceiling.
+  - Size: the panel processor's flash is 64 KiB, a hard ceiling (see
+    "Panel update path" below). With free-space reuse ("Panel free space")
+    the everyday image is 63,312 bytes.
   - `info` replaces the PRESET-hold test at 0x1350 (MIDI held: switch, or go
     home with it on), the MIDI press test at 0x153C (now on release), the
     page pick at 0x7138, the drawer's first page compare at 0x3330 (info
@@ -1120,3 +1120,28 @@ a separate region) is open, and it matters for brick risk.
   stock image (62,008 bytes) is 3,528 bytes, nearly all used. More panel
   work needs space reclaimed: superseded copies `panelpatch` leaves behind
   (old record lists, templates), and unused stock code or data.
+- **Panel free space (2026-12-12).** `analysis/panel_reach.py` walks the
+  panel code from the 155 vectors and from every word in the image or the
+  RAM init image that is a Thumb code address, following branches, calls,
+  IT blocks and TBB/TBH tables (bound from the CMP before them). Stock 1.2.0:
+  37,680 bytes of code reached; 13 unreached, unreferenced code regions,
+  1,558 bytes, listed with their SHA-256 in `docs/data/panel_free_1.2.0.json`:
+  C library heap routines (a realloc at 0x3086 and its family to 0x32A4),
+  21 unused text-drawing wrappers (0x36B8-0x39C4), and small unused
+  methods and stubs. Checked under emulation: all 13 filled with UDF, the
+  image boots, draws every UI mode and every menu page, and takes presses
+  and holds of the display, MIDI, GLOBAL and PRESET buttons without a
+  fault. `panelpatch.apply_all` (used by `sub37fw build`) places new data
+  and routines first-fit in those regions and in what the edits supersede
+  (old record lists, templates, the old option string; freed only when no
+  word in the image points at them), then appends: the everyday image went
+  from 65,496 to 63,312 bytes, 2,224 free. `--panel-fill-free` fills what
+  is left with UDF for a test image. `tests/test_panel_space.py` checks
+  that every menu page, the added pages and the info screen draw
+  identically to the append-only build.
+  - Found on the way: a link item is read as four words (label, then the
+    value half at +8/+12, where a null string ends the row, 0x250C).
+    `panelpatch` wrote two, so the value half was whatever followed: the
+    link's (1, page) pair in the append-only layout, harmless by luck; stale
+    code once placed in a free region, which faulted. Link items are four
+    words now. Stock link items are two words overlapping the next item.

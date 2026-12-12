@@ -39,6 +39,7 @@ updated.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import struct
@@ -75,12 +76,71 @@ NO_PARAM = 0xFFFF
 BACK_ITEM = 0xB0C4                      # stock "(BACK)<<" item (1.2.0), line 7
 
 
+class Space:
+    """Where new panel data goes: first fit, 4-byte aligned, in free regions
+    (unused stock code and data, and copies this tool has superseded), else
+    appended at the end of the image. Regions are half-open (start, end)."""
+
+    def __init__(self, free=()):
+        self.free: list[list[int]] = sorted([list(r) for r in free])
+        self.used: list[tuple[int, int]] = []    # placed inside free regions
+
+    def place(self, img: bytearray, n: int) -> int:
+        for r in self.free:
+            a = (r[0] + 3) & ~3
+            if a + n <= r[1]:
+                if a + n == r[1]:
+                    self.free.remove(r)
+                else:
+                    r[0] = a + n
+                self.used.append((a, a + n))
+                return a
+        while len(img) % 4:
+            img.append(0xFF)
+        a = len(img)
+        img += bytes(n)
+        return a
+
+    def release(self, start: int, end: int) -> None:
+        if end - start >= 4:
+            self.free.append([start, end])
+            self.free.sort()
+            merged = []
+            for r in self.free:
+                if merged and r[0] <= merged[-1][1]:
+                    merged[-1][1] = max(merged[-1][1], r[1])
+                else:
+                    merged.append(r)
+            self.free = merged
+
+
+class Image(bytearray):
+    """The image being edited, with the Space its edits draw on."""
+    space: "Space | None" = None
+
+
 def _append(img: bytearray, data: bytes) -> int:
-    while len(img) % 4:
-        img.append(0xFF)
-    a = len(img)
-    img += data
+    space = getattr(img, "space", None)
+    if space is None:                         # plain append (single specs, tests)
+        while len(img) % 4:
+            img.append(0xFF)
+        a = len(img)
+        img += data
+        return a
+    a = space.place(img, len(data))
+    img[a:a + len(data)] = data
     return a
+
+
+def _release(img: bytearray, start: int, length: int) -> None:
+    """Free a copy this tool has superseded, if nothing still points at it."""
+    space = getattr(img, "space", None)
+    if space is None or length < 4:
+        return
+    for a in range(0, len(img) - 3, 4):
+        if struct.unpack_from("<I", img, a)[0] == start:
+            return
+    space.release(start, start + length)
 
 
 def thumb_branch(src: int, dst: int, link: bool) -> bytes:
@@ -137,16 +197,14 @@ def _add_routine(img: bytearray, r: dict, pages: dict) -> None:
     replaces 4 checked bytes at a stock address with a B.W to the routine, or
     a BL with "call": true (the routine then returns to the stock code)."""
     code = bytearray.fromhex(r["bytes"])
-    while len(img) % 4:
-        img += b"\x00"
-    at = len(img)
+    at = _append(img, bytes(len(code)))
     for rel in r.get("relocs", []):
         k = int(rel["at"])
         if rel["kind"] in ("bl", "bw"):
             code[k:k + 4] = thumb_branch(at + k, int(rel["target"], 0), rel["kind"] == "bl")
         else:
             struct.pack_into("<I", code, k, _reloc_word(img, rel, pages))
-    img += code
+    img[at:at + len(code)] = code
     e = r["entry"]
     addr, old = int(e["addr"], 0), bytes.fromhex(e["old"])
     if len(old) != 4 or bytes(img[addr:addr + 4]) != old:
@@ -220,7 +278,10 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     new = struct.pack("<5I", REC_VALUE, item, param, 0, REC_HANDLER)
     k = REC_SIZE * (n - 1)                  # before BACK; trailing fields kept
     new_recs = _append(img, old[:k] + new + old[k:])
+    old_tmpl_len = len(_cstring(img, tmpl)) + 1
     struct.pack_into("<3I", img, page, new_tmpl, counts + 0x10001, new_recs)
+    _release(img, recs, len(old))
+    _release(img, tmpl, old_tmpl_len)
 
 
 def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
@@ -275,13 +336,17 @@ def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
     label = link["label"].encode()
     if len(label) > 16:
         raise PanelPatchError("link label is longer than 16 characters")
-    item = _append(img, struct.pack("<2I", 16 << 16 | line, string(label)))
+    # The row drawer reads an item's value half (+8, +12) for every record; a
+    # null value string ends it there (0x250C). Stock link items are two words
+    # that overlap the next item, whose label then reads as the value.
+    item = _append(img, struct.pack("<4I", 16 << 16 | line, string(label), 0, 0))
     pair = _append(img, struct.pack("<2I", 1, desc))
     old = bytes(img[precs:precs + REC_SIZE * (pcounts & 0xFFFF)])
     k = REC_SIZE * pn                       # after the rows; trailing fields kept
     new_recs = _append(img, old[:k] + struct.pack("<5I", REC_LINK, item, NO_PARAM, pair, 0)
                        + old[k:])
     struct.pack_into("<3I", img, parent, ptmpl, pcounts + 0x10001, new_recs)
+    _release(img, precs, len(old))
 
 
 def _add_page(img: bytearray, page: dict, strings: dict) -> int:
@@ -329,8 +394,44 @@ def _add_page(img: bytearray, page: dict, strings: dict) -> int:
     return _append(img, struct.pack("<2I", 1, desc))
 
 
+FREE_LIST = Path(__file__).resolve().parents[2] / "docs" / "data" / "panel_free_1.2.0.json"
+UDF = b"\xde\xde"                         # Thumb UDF #0xDE: faults if executed
+
+
+def dead_regions(img: bytes, path=FREE_LIST) -> list[tuple[int, int]]:
+    """Stock code nothing reaches (analysis/panel_reach.py, checked under
+    emulation), each region's bytes checked against the stock image's."""
+    spec = json.loads(Path(path).read_text())
+    out = []
+    for r in spec["regions"]:
+        a, b = int(r["start"], 0), int(r["end"], 0)
+        if hashlib.sha256(bytes(img[a:b])).hexdigest() != r["sha256"]:
+            raise PanelPatchError(f"free region {a:#x}-{b:#x} does not hold the stock bytes")
+        out.append((a, b))
+    return out
+
+
+def apply_all(img: bytes, specs, reuse: bool = True, fill_free: bool = False) -> bytes:
+    """Apply panel specs in order, drawing on one Space: with `reuse`, the
+    unused stock regions and whatever the edits supersede take new data
+    before the image grows. `fill_free` (test images) fills what is still
+    free with UDF, so any jump into it faults."""
+    out = Image(img)
+    out.space = Space(dead_regions(img) if reuse else ())
+    for spec in specs:
+        out = _apply(out, spec)
+    if fill_free:
+        for a, b in out.space.free:
+            out[a:b] = (UDF * ((b - a) // 2 + 1))[:b - a]
+    return bytes(out)
+
+
 def apply(img: bytes, spec: dict) -> bytes:
-    img = bytearray(img)
+    """One spec, appending at the end (no free-space reuse)."""
+    return bytes(_apply(bytearray(img), spec))
+
+
+def _apply(img: bytearray, spec: dict) -> bytearray:
     for c in spec.get("code", []):          # in-place code edits, stock bytes checked
         addr, old, new = int(c["addr"], 0), bytes.fromhex(c["old"]), bytes.fromhex(c["new"])
         if len(old) != len(new):
@@ -340,7 +441,7 @@ def apply(img: bytes, spec: dict) -> bytes:
                                   f"found {img[addr:addr + len(old)].hex()}, expected {old.hex()}")
         img[addr:addr + len(new)] = new
     if "option_string" in spec:
-        img = bytearray(_append_options(img, spec))
+        _append_options(img, spec)
     strings: dict = {}
     for row in spec.get("menu_rows", []):
         _add_menu_row(img, row, strings)
@@ -351,7 +452,7 @@ def apply(img: bytes, spec: dict) -> bytes:
         pages[page["key"]] = _add_page(img, page, strings)
     for r in spec.get("routines", []):
         _add_routine(img, r, pages)
-    return bytes(img)
+    return img
 
 
 def _append_options(img: bytearray, spec: dict) -> bytes:
@@ -365,17 +466,15 @@ def _append_options(img: bytearray, spec: dict) -> bytes:
         if len(n) != NAME_LEN or not n.isascii() or "|" in n:
             raise PanelPatchError(f"option name {n!r} must be {NAME_LEN} ASCII characters without '|'")
     new = old + b"".join(b"|" + n.encode() for n in names) + b"\0"
-    while len(img) % 4:
-        img.append(0xFF)
-    dst = len(img)
-    img += new
+    dst = _append(img, new)
     for p in spec["pointers"]:
         a = int(p, 0)
         cur = struct.unpack_from("<I", img, a)[0]
         if cur != src:
             raise PanelPatchError(f"pointer at {a:#x} is {cur:#x}, expected {src:#x}")
         struct.pack_into("<I", img, a, dst)
-    return bytes(img)
+    _release(img, src, len(old) + 1)
+    return img
 
 
 def option_count(img: bytes, pointer_addr: int) -> int:
