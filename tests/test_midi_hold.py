@@ -1,169 +1,147 @@
-"""Hold MIDI to open TIMING (patches/info, panel routines at 0x1350 and
-0x153C). Runs the panel's own button handler fn_112c on the patched image
-under unicorn, one call per 10 ms tick, with a fake UI object; calls that
-reach the main processor or the value cache are stubbed (returning 0) and
-logged, everything else is the stock code."""
+"""Hold MIDI to switch the info home screen (patches/info, panel side).
+Boots the patched panel firmware under unicorn (analysis/panel_render.py)
+and drives its own button handler and screen drawer."""
 
-import json
 import struct
+import sys
 from pathlib import Path
 
 import pytest
 
-from sub37fw import panelpatch
-
-unicorn = pytest.importorskip("unicorn")
-from unicorn import arm_const as A  # noqa: E402
-
 ROOT = Path(__file__).resolve().parents[1]
-STOCK = ROOT / "work" / "extract" / "panel_arm_1.2.0_00000000.bin"
+sys.path.insert(0, str(ROOT / "analysis"))
+pytest.importorskip("unicorn")
+import panel_render as R  # noqa: E402
 
-HANDLER = 0x112C
-UI, GPIO, CACHE, STACK_TOP, DONE = 0x20001000, 0x20004000, 0x20003000, 0x2000F000, 0xFFF0
-INIT_MENUS = [0xBE38, 0xBE60, 0xBE40, 0xBDA8, 0xBD88, 0xBDC0, 0xBDD0, 0xBE48, 0xBD70, 0xBDE8, 0xBDF8]
-STUBS = {0x522C, 0x986C, 0x6E8C, 0x8990, 0x4280, 0x84A0, 0x9282, 0x7D56, 0x8F88, 0x8B28,
-         0x8204, 0x87A8, 0x96C0, 0x8DE0, 0x77D6}
-# button bit -> (GPIO word offset, bit), active low (fn_7590)
-PINS = {0x20: (4, 16), 0x40: (4, 17), 0x80: (4, 18), 0x100: (4, 19)}
 MIDI, PRESET = 0x20, 0x80
-PRESET_EDIT, TIMING_PAGE = 0xBE40, 0xBC90
+INFO_ON = 0x4F464E49
+PICK = 0x70E4                                # the current page's menu
 
 
+@pytest.fixture(scope="module")
 def image():
-    img = STOCK.read_bytes()
-    for n in ("pgm_sources", "arp_rhythm", "info"):
-        img = panelpatch.apply(img, json.loads((ROOT / "patches" / n / "panel_edits.json").read_text()))
-    return img
-
-
-class Panel:
-    def __init__(self, img):
-        self.img = img
-        mu = self.mu = unicorn.Uc(unicorn.UC_ARCH_ARM, unicorn.UC_MODE_THUMB | unicorn.UC_MODE_MCLASS)
-        mu.mem_map(0, 0x10000)
-        mu.mem_write(0, img)
-        mu.mem_write(DONE, b"\xfe\xe7")
-        mu.mem_map(0x20000000, 0x10000)
-        self.w(UI, 4)                                  # running
-        self.w(UI + 0x68, CACHE)
-        self.w(UI + 0x6C, GPIO)
-        for m, menu in enumerate(INIT_MENUS):
-            self.w(UI + 0x78 + 0x2C * m, menu)
-        self.calls = []
-        self.buttons = 0
-        self.t = 1_000_000
-        mu.hook_add(unicorn.UC_HOOK_CODE, self._stub)
-        for _ in range(3):
-            self.tick()
-
-    def w(self, a, v):
-        self.mu.mem_write(a, struct.pack("<I", v & 0xFFFFFFFF))
-
-    def r(self, a):
-        return struct.unpack("<I", self.mu.mem_read(a, 4))[0]
-
-    def _stub(self, mu, addr, size, _):
-        if addr in STUBS:
-            self.calls.append((addr, mu.reg_read(A.UC_ARM_REG_R1), mu.reg_read(A.UC_ARM_REG_R2)))
-            if addr == 0x522C:                         # cache miss: an int 0
-                out = mu.reg_read(A.UC_ARM_REG_R0)
-                mu.mem_write(out, b"i\0\0\0\0\0\0\0")
-            mu.reg_write(A.UC_ARM_REG_R0, 0)
-            mu.reg_write(A.UC_ARM_REG_PC, mu.reg_read(A.UC_ARM_REG_LR))
-
-    def tick(self, ms=10):
-        self.t += ms * 1000
-        words = {4: 0xFFFFFFFF, 8: 0xFFFFFFFF}
-        for bit, (off, pin) in PINS.items():
-            if self.buttons & bit:
-                words[off] &= ~(1 << pin)
-        for off, v in words.items():
-            self.w(GPIO + off, v)
-        mu = self.mu
-        mu.reg_write(A.UC_ARM_REG_SP, STACK_TOP)
-        mu.reg_write(A.UC_ARM_REG_R0, UI)
-        mu.reg_write(A.UC_ARM_REG_R1, self.t)
-        mu.reg_write(A.UC_ARM_REG_LR, DONE | 1)
-        mu.emu_start(HANDLER | 1, DONE, count=200_000)
-        assert mu.reg_read(A.UC_ARM_REG_PC) == DONE
-
-    def hold(self, bits, ms):
-        self.buttons |= bits
-        for _ in range(ms // 10):
-            self.tick()
-
-    def release(self, bits, ms=50):
-        self.buttons &= ~bits
-        for _ in range(ms // 10):
-            self.tick()
-
-    @property
-    def mode(self):
-        return self.r(UI + 0x74)
-
-    def stack(self, mode=None):
-        base = UI + 0x78 + 0x2C * (self.mode if mode is None else mode)
-        depth = self.r(base + 0x28)
-        return [(self.r(base + 8 * k), self.r(base + 8 * k + 4) & 0xFFFFFF) for k in range(depth + 1)]
+    if not R.STOCK.exists():
+        pytest.skip("no extracted panel image")
+    return R.patched_image()
 
 
 @pytest.fixture
-def panel():
-    if not STOCK.exists():
-        pytest.skip("no extracted panel image")
-    return Panel(image())
+def panel(image):
+    p = R.Panel(image)
+    p.name("BIG LEAD BASS AND MORE")
+    p.put(0x603, 1)
+    return p
 
 
-def timing(img):
-    k, menu = panelpatch.find_link(img, TIMING_PAGE, "TIMING        >>")
-    return k, menu
+def mode(p):
+    return p.r32(p.ui + 0x74)
+
+
+def on(p):
+    return p.r32(p.ui + 0x9C) == INFO_ON
+
+
+def title(p, menu):
+    desc = p.r32(menu + 4)
+    tmpl = p.r32(desc)
+    return bytes(p.mu.mem_read(tmpl, 16))
 
 
 def test_short_midi_opens_the_midi_menu_on_release(panel):
-    panel.hold(MIDI, 200)
-    assert panel.mode == 0                   # nothing on the press any more
-    panel.release(MIDI)
-    assert panel.mode == 3
+    assert mode(panel) == 0
+    R.press(panel, MIDI, 200)
+    assert mode(panel) == 3 and not on(panel)
 
 
-def test_hold_midi_opens_timing_under_preset_edit_2(panel):
-    k, menu = timing(panel.img)
-    panel.hold(MIDI, 700)
-    assert panel.mode == 0
-    panel.hold(MIDI, 200)                    # past 0.8 s
-    assert panel.mode == 2
-    assert panel.stack() == [(PRESET_EDIT, 1 | k << 8), (menu, 0)]
-    count, first = struct.unpack_from("<2I", panel.img, menu)
-    tmpl = struct.unpack_from("<I", panel.img, first)[0]
-    assert panel.img[tmpl:tmpl + 8] == b"\\iTIMING"
-    panel.hold(MIDI, 2000)                   # still held: stays put
-    panel.release(MIDI)
-    assert panel.mode == 2                   # the release is consumed
-    assert panel.stack() == [(PRESET_EDIT, 1 | k << 8), (menu, 0)]
+def test_hold_midi_switches_the_home_screen(panel):
+    stock = panel.call(PICK, panel.ui)
+    assert stock == 0xBE38
+    R.press(panel, MIDI, 1000)
+    assert mode(panel) == 0 and on(panel)
+    info = panel.call(PICK, panel.ui)
+    assert info != stock and b"BPM" in bytes(panel.mu.mem_read(panel.r32(panel.r32(info + 4)), 64))
+    R.press(panel, MIDI, 1000)
+    assert mode(panel) == 0 and not on(panel)
+    assert panel.call(PICK, panel.ui) == stock
 
 
-def test_preset_then_leaves_and_midi_still_works(panel):
-    panel.hold(MIDI, 1000)
-    panel.release(MIDI)
-    panel.hold(PRESET, 100)
-    panel.release(PRESET)
-    assert panel.mode == 0                   # PRESET leaves the menu, as stock
-    panel.hold(MIDI, 100)
-    panel.release(MIDI)
-    assert panel.mode == 3
+def test_hold_midi_in_a_menu_goes_home_to_the_info_screen(panel):
+    R.press(panel, MIDI, 200)
+    assert mode(panel) == 3
+    R.press(panel, MIDI, 1000)
+    assert mode(panel) == 0 and on(panel)
+    R.press(panel, MIDI, 200)                # a short press still opens the MIDI menu
+    assert mode(panel) == 3 and on(panel)
+    R.press(panel, PRESET, 100)              # and PRESET comes home, to the info screen
+    assert mode(panel) == 0 and on(panel)
 
 
 def test_preset_hold_is_unchanged(panel):
-    panel.hold(PRESET, 900)
-    assert panel.mode == 2
-    assert panel.stack() == [(PRESET_EDIT, 0)]
-    panel.release(PRESET)
-    assert panel.mode == 2
-    panel.hold(PRESET, 100)
-    panel.release(PRESET)
-    assert panel.mode == 0
+    R.press(panel, PRESET, 900)
+    assert mode(panel) == 2
 
 
-def test_hold_midi_with_another_button_does_nothing(panel):
-    panel.hold(MIDI | PRESET, 1000)
-    assert panel.mode == 0
+def test_status_line_page_and_its_extras(panel):
+    panel.put(0x100, 1)
+    stock = panel.call(PICK, panel.ui)
+    assert stock == 0xBE60
+    plain_stock = panel.draw()
+    R.press(panel, MIDI, 1000)
+    info = panel.call(PICK, panel.ui)
+    assert info not in (0xBE60, 0xBE38)
+    fb = panel.draw()
+    assert fb[7 * 128:] == plain_stock[7 * 128:]   # line 7 drawn as on the stock page
+
+
+def test_panel_mode_pages_are_left_alone(panel):
+    R.press(panel, MIDI, 1000)
+    panel.put(0x604, 1)                       # PANEL
+    assert panel.call(PICK, panel.ui) == 0xBDE8
+
+
+def test_info_screen_keeps_the_asterisk_columns_clear(panel):
+    R.press(panel, MIDI, 1000)
+    for v in (0xF0, 0xF1, 0xF2, 0xF3, 0xF4):
+        panel.put(v, 888.8 if v != 0xF1 else 1, "f" if v != 0xF1 else "i")
+    panel.name("W" * 24)
+    fb = panel.draw()
+    for page in range(4):                    # lines 0-3, pixel columns 0-4 and 123-127
+        for x in list(range(5)) + list(range(123, 128)):
+            assert fb[page * 128 + x] == 0, (page, x)
+
+
+def test_display_buttons_match_stock(image):
+    """The display's buttons (cursor, enter, save) do what they do on the
+    stock image with the info screen off; with it on, nothing is selectable
+    (the cursor moves nothing on screen) and SAVE still opens."""
+    stock = R.Panel(R.STOCK.read_bytes())
+    for btn in (0x1, 0x2, 0x4, 0x8, 0x10):
+        a, b, c = R.Panel(R.STOCK.read_bytes()), R.Panel(image), R.Panel(image)
+        for p in (a, b, c):
+            p.put(0x603, 1)
+        R.press(c, MIDI, 1000)
+        before = c.draw()
+        for p in (a, b, c):
+            R.press(p, btn, 50)
+        assert (mode(a), a.r32(a.ui + 0x7C)) == (mode(b), b.r32(b.ui + 0x7C)), hex(btn)
+        assert mode(c) == mode(a), hex(btn)
+        if mode(c) == 0:
+            assert c.draw() == before, hex(btn)
+    del stock
+
+
+def test_bank_and_preset_in_the_normal_font(panel):
+    R.press(panel, MIDI, 1000)
+    a = panel.draw()
+    assert a[6 * 128:7 * 128] != bytes(128)
+    assert a[5 * 128:6 * 128] == bytes(128)       # no tall digits reaching into line 5
+
+
+def test_name_is_cut_at_14_characters(panel):
+    R.press(panel, MIDI, 1000)
+    a = panel.draw()
+    panel.name("BIG LEAD BASS XXXXXXXXXX")
+    b = panel.draw()
+    assert a == b
+    panel.name("BIG LEAD BASX AND MORE")
+    assert panel.draw() != a

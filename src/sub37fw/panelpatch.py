@@ -65,6 +65,7 @@ REC_VALUE = 0x270                       # record type of an editable value
 REC_HANDLER = 0x903600
 REC_LINK = 0x16C                        # record type of a submenu link
 REC_BACK = 0x172                        # record type of (BACK)<<
+REC_DISPLAY = 0x269                     # record type of a display-only field
 # A page descriptor is (template, rows << 16 | records, record list). The
 # first `rows` records are the page's rows (BACK last, if any); the remaining
 # `records - rows` are display-only fields (type 0x269, e.g. the page number
@@ -108,13 +109,16 @@ def find_link(img: bytes, page: int, label: str) -> tuple[int, int]:
     raise PanelPatchError(f"page {page:#x}: no link labelled {label!r}")
 
 
-def _reloc_word(img: bytes, rel: dict) -> int:
-    """Value of a data reloc: "word" (target as is), "link" (the menu a link
+def _reloc_word(img: bytes, rel: dict, pages: dict) -> int:
+    """Value of a data reloc: "word" (target as is), "page" (the (1, page)
+    menu of a page from `pages` in this spec), "link" (the menu a link
     opens) or "cursor" (a menu cursor on that link: page index in byte 0,
     record index in byte 1; the page's index in `menu`, a (pages, first page)
     pair)."""
     if rel["kind"] == "word":
         return int(rel["target"], 0)
+    if rel["kind"] == "page":
+        return pages[rel["key"]]
     page = int(rel["page"], 0)
     k, target = find_link(img, page, rel["label"])
     if rel["kind"] == "link":
@@ -126,11 +130,12 @@ def _reloc_word(img: bytes, rel: dict) -> int:
     return p | k << 8
 
 
-def _add_routine(img: bytearray, r: dict) -> None:
+def _add_routine(img: bytearray, r: dict, pages: dict) -> None:
     """Append a Thumb routine and divert a stock spot into it. `bytes` is the
     routine with its branch and data slots zeroed; each reloc fills one slot:
     a BL or B.W to a fixed address, or a data word (`_reloc_word`); `entry`
-    replaces 4 checked bytes at a stock address with a B.W to the routine."""
+    replaces 4 checked bytes at a stock address with a B.W to the routine, or
+    a BL with "call": true (the routine then returns to the stock code)."""
     code = bytearray.fromhex(r["bytes"])
     while len(img) % 4:
         img += b"\x00"
@@ -140,14 +145,14 @@ def _add_routine(img: bytearray, r: dict) -> None:
         if rel["kind"] in ("bl", "bw"):
             code[k:k + 4] = thumb_branch(at + k, int(rel["target"], 0), rel["kind"] == "bl")
         else:
-            struct.pack_into("<I", code, k, _reloc_word(img, rel))
+            struct.pack_into("<I", code, k, _reloc_word(img, rel, pages))
     img += code
     e = r["entry"]
     addr, old = int(e["addr"], 0), bytes.fromhex(e["old"])
     if len(old) != 4 or bytes(img[addr:addr + 4]) != old:
         raise PanelPatchError(f"routine entry at {addr:#x} ({r.get('label', '')}): "
                               f"found {img[addr:addr + 4].hex()}, expected {old.hex()}")
-    img[addr:addr + 4] = thumb_branch(addr, at, False)
+    img[addr:addr + 4] = thumb_branch(addr, at, bool(e.get("call")))
 
 
 def _value_string(row: dict) -> tuple[int, "bytes | int"]:
@@ -170,6 +175,8 @@ def _value_string(row: dict) -> tuple[int, "bytes | int"]:
         return width, (b"_f" if fmt.endswith("f") else b"_D") + fmt.encode()
     if "stock_options" in row:
         return int(row["width"]), int(row["stock_options"], 0)
+    if "string" in row:                     # "_s": a text the drawer gets by id (fn_9558)
+        return int(row["width"]), b"_s"
     options = row["options"]
     width = len(options[0])
     if any(len(o) != width or "|" in o or not o.isascii() for o in options):
@@ -277,6 +284,51 @@ def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
     struct.pack_into("<3I", img, parent, ptmpl, pcounts + 0x10001, new_recs)
 
 
+def _add_page(img: bytearray, page: dict, strings: dict) -> int:
+    """A free-standing page (not linked from a menu; routines reach it through
+    "page" relocs): the first `rows` records of a stock page copied as they
+    are (same items, so they draw and edit as on that page), then display-only
+    fields (type 0x269, the encoder never selects them): `fields`, each at a
+    line, column and width with a value as for menu rows, and `copy_fields`,
+    stock records of the same page by index. `template` is the eight lines of
+    fixed text (field positions are '_', which the panel does not draw).
+    Returns the address of a (1, page) menu pair."""
+    def string(s: "bytes | int") -> int:
+        if isinstance(s, int):
+            return s
+        if s not in strings:
+            strings[s] = _append(img, s + b"\0")
+        return strings[s]
+
+    lines = page["template"]
+    if len(lines) != 8 or any(len(t) > 16 for t in lines if "\\" not in t):  # (stock escaped lines as they are)
+        raise PanelPatchError(f"page {page['key']}: template must be 8 lines of at most 16 characters")
+    src = int(page["rows_from"], 0)
+    _, counts, recs = struct.unpack_from("<3I", img, src)
+    rows = int(page["rows"])
+    if not 0 <= rows <= counts >> 16:
+        raise PanelPatchError(f"page {src:#x} has only {counts >> 16} rows")
+    out = bytes(img[recs:recs + REC_SIZE * rows])
+    for f in page.get("fields", []):
+        width, value = _value_string(f)
+        line, col = int(f["line"]), int(f["column"])
+        if not 1 <= col or col + width > 16:          # column 0 drops a "_s" text's first character
+            raise PanelPatchError(f"field {f} does not fit (columns 1-15)")
+        data = struct.pack("<4I", line, string(b""), width << 16 | (col * 8) << 8 | line, string(value))
+        if ("item", data) not in strings:        # pages sharing fields share their items
+            strings[("item", data)] = _append(img, data)
+        out += struct.pack("<5I", REC_DISPLAY, strings[("item", data)], int(f["id"]), 0, REC_HANDLER)
+    for k in page.get("copy_fields", []):
+        rec = bytearray(img[recs + REC_SIZE * k:recs + REC_SIZE * (k + 1)])
+        if page.get("copy_as_display"):          # a stock row, shown but not selectable
+            struct.pack_into("<I", rec, 0, REC_DISPLAY)
+        out += rec
+    tmpl = string("\n".join(lines).encode("latin1"))
+    rec_addr = _append(img, out)
+    desc = _append(img, struct.pack("<3I", tmpl, rows << 16 | len(out) // REC_SIZE, rec_addr))
+    return _append(img, struct.pack("<2I", 1, desc))
+
+
 def apply(img: bytes, spec: dict) -> bytes:
     img = bytearray(img)
     for c in spec.get("code", []):          # in-place code edits, stock bytes checked
@@ -294,8 +346,11 @@ def apply(img: bytes, spec: dict) -> bytes:
         _add_menu_row(img, row, strings)
     for page in spec.get("menu_pages", []):
         _add_menu_page(img, page, strings)
+    pages: dict = {}
+    for page in spec.get("pages", []):
+        pages[page["key"]] = _add_page(img, page, strings)
     for r in spec.get("routines", []):
-        _add_routine(img, r)
+        _add_routine(img, r, pages)
     return bytes(img)
 
 

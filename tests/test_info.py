@@ -38,7 +38,7 @@ def test_info_page():
     recs = [struct.unpack_from("<5I", out, r + 20 * k) for k in range(6)]
     assert [f[2] for f in recs] == [0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xFFFF]
     vals = [s(struct.unpack_from("<4I", out, f[1])[3]) for f in recs[:3]]
-    assert vals[0] == "_f%5.1f" and vals[1] == "_* INT|MIDI"
+    assert vals[0] == "_f%5.1f" and vals[1] == "_* INT| EXT"
     assert struct.unpack_from("<4I", out, recs[2][1])[3] == 0x98BC   # Moog's division names
     assert vals[2].count("|") == 20 and "1/16T" in vals[2]
     assert [s(struct.unpack_from("<4I", out, f[1])[3]) for f in recs[3:5]] == ["_f%7.3f"] * 2

@@ -1043,6 +1043,51 @@ a separate region) is open, and it matters for brick risk.
   (menu, cursor) and opens the link's pair at cursor 0; BACK (`fn_809a`)
   pops. PRESET opens PRESET EDIT when held 0.8-1.6 s (0x1350) and leaves on
   release (0x168C); MIDI and GLOBAL opened their menus on press (0x153C,
-  0x1536). `info` now holds MIDI for TIMING (0x1350, mode 2 with PRESET EDIT
-  2 under TIMING) and moves MIDI's menu to the release (0x153C);
-  `tests/test_midi_hold.py` runs the real handler under unicorn.
+  0x1536).
+- **Home screen, rendering, panel image size (2026-12-12, used in `info`).**
+  - Mode 0 shows no stack page: `fn_70e4` picks one of eight stock pages by
+    status 0x100 (0 none, 1-2 the ARP/SEQ status line, 3 EDIT; clamped to 3)
+    plus 4 when status 0x604 (PANEL) is set: 0xBE38, 0xBE60, 0xBE60, 0xBE58,
+    0xBDE8, 0xBDF8, 0xBDF8, 0xBDF0 (sp array, 0x7104-0x713C). The screen
+    drawer `fn_32a4` adds the status line's extras (`fn_6920`) for 0xBE60,
+    0xBDF8, 0xBE58 and 0xBDF0 (0x3330-0x335C).
+  - The home page: bank (id 0x100B) and preset (0x100C) are `_d` records the
+    drawer special-cases to tall digits (`fn_7b62`, about 12 px, so the line
+    above stays clear); category select 0x1014 and name 0x1010 (`_s`); the
+    name is display-only record 0x1005, drawn by `fn_6f84` in the large font
+    as two rows of 12 from the 24-byte name at cache + 0x1440, ignoring the
+    item's layout (0x1006: first row only).
+  - Edit asterisks: in mode 0, when status 0x603 is 0 (an edited preset or
+    INIT), `fn_6184` draws '*' at pixels x 0-4 and 123-127, y 3-12 and
+    19-28, on any home page.
+  - `_s` fields: text from `fn_9558(ui, id)` (ids 0x1005/0x1006: the name),
+    drawn to the screen edge whatever the item's width, and a field in
+    column 0 loses its first character.
+  - Display: vtable at 0xEF04 (+8 draw text 0x5730, +0x14, +0x18 clear);
+    frame buffer [display + 0xC] = 0x20004B88, 1 KiB, 8 pages of 128 column
+    bytes, MSB at the top. Fonts at 0xEF84/0xEF6C.
+  - `analysis/panel_render.py` boots the panel image from reset under
+    unicorn (only SysCtlClockGet stubbed) to the main loop (UI object sp +
+    0x14A8, display sp + 0x1704), feeds the value cache with `fn_4280`,
+    presses buttons through `fn_112c` and renders `fn_32a4`'s frame buffer
+    to a PNG.
+  - Size: the patched panel image is 65,488 bytes, 48 short of 64 KiB, where
+    `images.ihex_lines` stops (no extended-address records). The next panel
+    addition needs those, or space found.
+  - `info` replaces the PRESET-hold test at 0x1350 (MIDI held: switch, or go
+    home with it on), the MIDI press test at 0x153C (now on release), the
+    page pick at 0x7138, the drawer's first page compare at 0x3330 (info
+    pages count as 0xBE38/0xBE60) and the `_s` getter at 0x9558 (ids
+    0x1020-0x1022: the name's first 14 characters, bank and preset as two
+    digits from `fn_8cd2`/`fn_8d00` + 1, the getters behind the tall
+    digits; NUL-terminated copies). Mode 0's menu stack never goes past
+    entry 0, so its spare entries hold the switch (UI + 0x9C, "INFO") and
+    the texts (UI + 0x80, 0x90, 0x94). The info pages have no rows: the
+    display's cursor buttons change nothing on screen (the stock home page's
+    cursor runs over bank, preset, the "CAT:" label and the category), and
+    ENTER on a display-only record does nothing (`fn_8204` edits type 0x270
+    only). Template underscores are drawn where no field covers them.
+    `tests/test_midi_hold.py` runs all of it on the booted image.
+  - Emulation detail: the GPIO reads 0 (every button down) while booting, so
+    the renderer clears the handler's previous-buttons word before the first
+    tick; otherwise that tick releases every button, MIDI included.

@@ -174,32 +174,46 @@ def assemble(asm):
 
 
 def routine(asm=ROUTINE_ASM, label="encoder on _f rows: 0..16383 (was 0..127)",
-            entry=("0x3ae0", "1e462846")) -> dict:
+            entry=("0x3ae0", "1e462846"), call=False) -> dict:
     code, relocs = assemble(asm)
-    return {"label": label, "bytes": code.hex(), "relocs": relocs,
-            "entry": {"addr": entry[0], "old": entry[1]}}
+    e = {"addr": entry[0], "old": entry[1]}
+    if call:
+        e["call"] = True
+    return {"label": label, "bytes": code.hex(), "relocs": relocs, "entry": e}
 
 
 # The TIMING page, linked from line 7 of PRESET EDIT 2.
 PARENT_PAGE = 0xBC90
 LINK_LABEL = "TIMING        >>"
-PRESET_EDIT = 0xBE40           # the (2 pages, PRESET EDIT 1) menu, mode 2's first menu
-
-# Hold MIDI to open the TIMING page. The panel's button handler fn_112c
-# (r4 = UI object, r6 = buttons down and not consumed, r8 = buttons released,
-# bit 0x20 MIDI, 0x80 PRESET) opens a menu by setting the UI mode (+0x74);
-# each mode keeps its own menu stack at +0x78 + 0x2C x mode (five (menu,
-# cursor) entries, depth at +0x28; cursor = page, record, 0). PRESET opens
-# PRESET EDIT (mode 2) when held 0.8 to 1.6 s (0x1350) and acts on release
-# otherwise; MIDI opened the MIDI menu (mode 3) on press (0x153C).
+# The info home screen. Hold MIDI to switch the home screen (UI mode 0)
+# between the stock one and an info screen with the TIMING values; back on
+# the stock one after a power cycle.
 #
-# - MIDI_HOLD_ASM replaces the PRESET test at 0x1350, inside that 0.8-1.6 s
-#   window: with MIDI alone held it sets mode 2 with the stack PRESET EDIT 2
-#   (cursor on the TIMING link) under TIMING, as if reached by hand, so BACK
-#   goes to PRESET EDIT 2 and PRESET leaves; and marks MIDI consumed (+0x3C),
-#   so its release does nothing (the stock PRESET hold does the same).
-# - MIDI_RELEASE_ASM moves the MIDI menu from the press to the release, as
-#   PRESET does, so a hold does not flash the MIDI menu first.
+# The panel's button handler fn_112c (r4 = UI object, r6 = buttons down and
+# not consumed, r8 = buttons released, bit 0x20 MIDI, 0x80 PRESET) opens a
+# menu by setting the UI mode (+0x74); each mode keeps a menu stack at +0x78
+# + 0x2C x mode, five (menu, cursor) entries. Mode 0 never goes past the
+# first (its pages have no links), so its spare entries hold the switch
+# (UI + 0x9C, INFO_ON when on) and a copy of the name's first 14 characters
+# (UI + 0x80, NUL-terminated).
+#
+# The home page itself is not on the stack: fn_70e4 picks it from eight
+# stock pages by the ARP/SEQ state (status 0x100: 0 none, 1-2 a status line,
+# 3 EDIT) and PANEL (status 0x604, +4). With the switch on, the plain page
+# and the status-line page give way to the info pages (0x7138). Their first
+# records are the stock page's own bank, preset and category rows, in the
+# same order, so the mode-0 cursor stays valid and the encoder edits them as
+# on the stock page; the rest are display-only fields. The asterisks the
+# panel draws while a preset is edited (5 pixels at each edge beside lines
+# 0-3, when status 0x603 is 0) are kept clear: columns 1-14 only there.
+INFO_ON = 0x4F464E49           # "INFO"
+INFO_FLAG, NAME_COPY = 0x9C, 0x80
+NAME_ID = 0x1020               # "_s" id: the name's first 14 characters
+NAME_LEN = 14
+
+# Hold MIDI (0.8-1.6 s window, the stock PRESET hold's, test at 0x1350):
+# from the home screen, switch; from anywhere else, go home with the info
+# screen on. MIDI is marked consumed, so its release does nothing.
 MIDI_HOLD_ASM = [
     "cmp r6, #0x80",
     "bne {MIDI}",
@@ -209,27 +223,161 @@ MIDI_HOLD_ASM = [
     "beq {GO}",
     ("bw", "0x1526"),              # no hold: the press and release tests
     ("label", "GO"),
-    "movs r0, #2",
-    "str r0, [r4, #0x74]",         # mode 2, PRESET EDIT
-    ("adr", "r3", "STACK"),
-    "ldm r3, {r0, r1, r2}",
-    "add.w r3, r4, #0xd0",         # mode 2's stack
-    "str r0, [r3]",
-    "str r1, [r3, #4]",
-    "str r2, [r3, #8]",
+    ("adr", "r3", "ON"),
+    "ldr r1, [r3]",
+    f"ldr r2, [r4, #{INFO_FLAG:#x}]",
+    "ldr r0, [r4, #0x74]",
+    "cbnz r0, {SET}",              # not home: go home, info on
+    "cmp r2, r1",
+    "it eq; moveq r1, #0",                # home and on: off
+    ("label", "SET"),
+    f"str r1, [r4, #{INFO_FLAG:#x}]",
     "movs r0, #0",
-    "str r0, [r3, #12]",           # TIMING from its first row
-    "movs r0, #1",
-    "str r0, [r3, #0x28]",         # depth 1: TIMING on top
+    "str r0, [r4, #0x74]",         # mode 0, home
     "ldr r6, [r4, #0x3c]",
     "orr r6, r6, #0x20",
     ("bw", "0x15b0"),              # stores r6 as the consumed set
     ("align", 4),
-    ("label", "STACK"),
-    ("word", f"{PRESET_EDIT:#x}"),
-    ("cursor", {"menu": f"{PRESET_EDIT:#x}", "page": f"{PARENT_PAGE:#x}", "label": LINK_LABEL}),
-    ("link", {"page": f"{PARENT_PAGE:#x}", "label": LINK_LABEL}),
+    ("label", "ON"),
+    ("word", f"{INFO_ON:#x}"),
 ]
+
+# fn_70e4, mode 0: r0 = the stock page for index r4 (sp array), r5 = UI.
+HOME_PICK_ASM = [
+    "ldr.w r0, [sp, r4, lsl #2]",  # the stock pick, as replaced
+    ("adr", "r3", "LIT"),
+    f"ldr r2, [r5, #{INFO_FLAG:#x}]",
+    "ldr r1, [r3]",
+    "cmp r2, r1",
+    "bne {OUT}",
+    "cmp r4, #0",
+    "it eq; ldreq r0, [r3, #4]",          # plain: info
+    "beq {OUT}",
+    "cmp r4, #2",
+    "it ls; ldrls r0, [r3, #8]",          # ARP/SEQ status line: info with it
+    ("label", "OUT"),
+    ("bw", "0x713c"),
+    ("align", 4),
+    ("label", "LIT"),
+    ("word", f"{INFO_ON:#x}"),
+    ("page", {"key": "info_home"}),
+    ("page", {"key": "info_home_status"}),
+]
+
+# The screen drawer (0x3330) draws the status line's extras (fn_6920) for
+# the stock status page 0xBE60 among others; it sees the info pages as the
+# stock pages they stand for. Called with BL in place of BL fn_70e4.
+HOME_SAME_ASM = [
+    "push {r4, lr}",
+    ("bl", "0x70e4"),
+    ("adr", "r3", "LIT"),
+    "ldr r1, [r3]",
+    "cmp r0, r1",
+    "it eq; ldreq r0, [r3, #8]",
+    "ldr r1, [r3, #4]",
+    "cmp r0, r1",
+    "it eq; ldreq r0, [r3, #12]",
+    "pop {r4, pc}",
+    ("align", 4),
+    ("label", "LIT"),
+    ("page", {"key": "info_home"}),
+    ("page", {"key": "info_home_status"}),
+    ("word", "0xbe38"),
+    ("word", "0xbe60"),
+]
+
+# fn_9558(ui, id), the "_s" text getter (a "_s" field draws to the screen
+# edge, not to its width, so each text is a NUL-terminated copy in mode 0's
+# spare stack entries): NAME_ID the name's first 14 characters (UI + 0x80);
+# BANK_ID and PRESET_ID the bank and preset numbers as two digits (UI + 0x90,
+# UI + 0x94), from the getters the stock tall digits use (fn_8cd2, fn_8d00,
+# 0-based), so they show in the normal font and cannot be selected.
+BANK_ID, PRESET_ID = NAME_ID + 1, NAME_ID + 2
+NAME_ASM = [
+    f"movw r2, #{NAME_ID:#x}",
+    "subs r3, r1, r2",
+    "cmp r3, #2",
+    "bhi {STOCK}",
+    "push {r4, r5, lr}",
+    "mov r4, r0",
+    "mov r5, r3",
+    "cbnz r5, {NUM}",
+    "ldr r1, [r4, #0x68]",
+    "add.w r1, r1, #0x1440",       # the name (fn_982c)
+    f"add.w r0, r4, #{NAME_COPY:#x}",
+    "movs r2, #0",
+    ("label", "COPY"),
+    "ldrb r3, [r1, r2]",
+    "strb r3, [r0, r2]",
+    "adds r2, #1",
+    f"cmp r2, #{NAME_LEN}",
+    "bne {COPY}",
+    "movs r3, #0",
+    "strb r3, [r0, r2]",
+    "pop {r4, r5, pc}",
+    ("label", "NUM"),
+    "cmp r5, #1",
+    "bne {PRE}",
+    ("bl", "0x8cd2"),              # bank
+    "b {CONV}",
+    ("label", "PRE"),
+    ("bl", "0x8d00"),              # preset
+    ("label", "CONV"),
+    "adds r0, #1",
+    "movs r2, #0x30",              # tens digit
+    ("label", "TENS"),
+    "cmp r0, #10",
+    "blo {ONES}",
+    "subs r0, #10",
+    "adds r2, #1",
+    "b {TENS}",
+    ("label", "ONES"),
+    "adds r1, r0, #0x30",
+    f"add.w r0, r4, #{NAME_COPY + 0xC:#x}",
+    "add.w r0, r0, r5, lsl #2",    # UI + 0x90 (bank) or 0x94 (preset)
+    "strb r2, [r0]",
+    "strb r1, [r0, #1]",
+    "movs r1, #0",
+    "strb r1, [r0, #2]",
+    "pop {r4, r5, pc}",
+    ("label", "STOCK"),
+    "movw r2, #0x1005",            # as replaced
+    ("bw", "0x955c"),
+]
+
+CLOCK_OPTIONS = [" INT", " EXT"]
+HOME_FIELDS = [
+    {"line": 0, "column": 1, "width": NAME_LEN, "string": True, "id": NAME_ID},
+    {"line": 1, "column": 1, "width": 5, "format": "%5.1f", "id": 0xF0},
+    {"line": 1, "column": 11, "width": 4, "options": CLOCK_OPTIONS, "id": 0xF1},
+    {"line": 2, "column": 9, "width": 6, "stock_options": "0x98bc", "id": 0xF2},
+    {"line": 3, "column": 8, "width": 7, "format": "%7.3f", "id": 0xF3},
+    {"line": 4, "column": 8, "width": 7, "format": "%7.3f", "id": 0xF4},
+    {"line": 6, "column": 4, "width": 2, "string": True, "id": BANK_ID},
+    {"line": 6, "column": 14, "width": 2, "string": True, "id": PRESET_ID},
+]
+HOME_TEMPLATE = [
+    "",
+    " _____ BPM ____",
+    " ARP DIV ______",
+    " LFO1   _______",
+    " LFO2   _______",
+    "",
+    "BNK:__ PRESET:__",
+]
+# No rows: nothing on the info screen takes the cursor (the stock screen's
+# bank, preset and category rows stay on the stock screen). The status-line
+# page shows the stock status line's step fields and ARP/SEQ name as
+# display-only copies of the stock records (4, 5 and 7 of 0xBCB4).
+PAGES = [
+    {"key": "info_home", "rows_from": "0xbcc0", "rows": 0, "fields": HOME_FIELDS,
+     "template": HOME_TEMPLATE + [""]},
+    {"key": "info_home_status", "rows_from": "0xbcb4", "rows": 0, "fields": HOME_FIELDS,
+     "copy_fields": [4, 5, 7], "copy_as_display": True,
+     "template": HOME_TEMPLATE + ["\\i   ____\\i __\\i/__\\i    "]},
+]
+# MIDI opened its menu on press (0x153C); on release now, as PRESET does,
+# so a hold does not flash the MIDI menu first.
 MIDI_RELEASE_ASM = [
     "tst.w r8, #0x20",
     "beq {NO}",
@@ -246,7 +394,7 @@ BTN_CALL, STOCK_BTN = 0x3DC58F, 0x3DBE1B          # event queue -> button dispat
 
 ROWS = [
     {"label": "TEMPO:", "format": "%5.1f", "width": 5, "param": 0xF0},
-    {"label": "CLOCK:", "options": [" INT", "MIDI"], "param": 0xF1},
+    {"label": "CLOCK:", "options": CLOCK_OPTIONS, "param": 0xF1},
     {"label": "ARP DIV:", "stock_options": "0x98bc", "width": 6, "param": 0xF2},
     {"label": "LFO1:", "format": "%7.3f", "width": 7, "param": 0xF3},
     {"label": "LFO2:", "format": "%7.3f", "width": 7, "param": 0xF4},
@@ -332,8 +480,12 @@ def main() -> int:
         "routines": [routine(),
                      routine(DIV_ASM, "_f rows: division names for negative values, 4 significant digits on 7-wide rows",
                              ("0x2574", "21465046")),
-                     routine(MIDI_HOLD_ASM, "hold MIDI: open TIMING (under PRESET EDIT 2)", ("0x1350", "802e40f0")),
-                     routine(MIDI_RELEASE_ASM, "MIDI menu on release (was on press)", ("0x153c", "a80980f0"))],
+                     routine(MIDI_HOLD_ASM, "hold MIDI: switch the info home screen", ("0x1350", "802e40f0")),
+                     routine(MIDI_RELEASE_ASM, "MIDI menu on release (was on press)", ("0x153c", "a80980f0")),
+                     routine(HOME_PICK_ASM, "home screen: the info pages when switched on", ("0x7138", "5df82400")),
+                     routine(HOME_SAME_ASM, "screen drawer: info pages count as the stock home pages", ("0x3330", "03f0d8fe"), call=True),
+                     routine(NAME_ASM, "_s text getter: name (14 characters), bank and preset", ("0x9558", "41f20502"))],
+        "pages": PAGES,
         "menu_pages": [{"title": "TIMING", "rows": [DIAG_ROWS.get(r["param"], r) if diag else r for r in ROWS],
                         "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": LINK_LABEL}}],
     }

@@ -23,7 +23,8 @@ flash it the usual way; Moog's update puts the synth back to stock.
   Saved with presets.
 - **TIMING page:** tempo to a tenth of a BPM, clock source, arp division,
   and both LFO rates in Hz or as divisions; tempo settable in whole BPM, and
-  the ARP RATE knob snaps to whole BPM. Hold MIDI to jump straight to it.
+  the ARP RATE knob snaps to whole BPM. Hold MIDI for an info home screen
+  with the same values.
 - **Fix:** the ARP RATE LED no longer blinks when nothing is playing, and
   its flashes are short, so it no longer outshines the other LEDs.
 
@@ -252,7 +253,7 @@ panel cannot otherwise tell you:
 | Row | Shows |
 |---|---|
 | TEMPO | BPM to a tenth; steady while following MIDI clock |
-| CLOCK | INT, or MIDI while following MIDI clock |
+| CLOCK | INT, or EXT while following MIDI clock |
 | ARP DIV | the arpeggiator's current division |
 | LFO1, LFO2 | the rate in Hz when free-running, or the division (1/8, 1/4T, 8 ...) when synced |
 
@@ -261,10 +262,28 @@ set it in whole BPM. The ARP RATE knob snaps to whole BPM too, and those
 tempos run exactly (stock interpolation is off by up to 0.03 BPM). It
 changes the panel image.
 
-Hold MIDI (about a second) to jump straight to TIMING. BACK goes to PRESET
-EDIT 2, PRESET leaves, as if you had got there by hand. A short press of
-MIDI still opens the MIDI menu, now on release rather than on press (as
-PRESET does), so a hold does not flash the MIDI menu first.
+Hold MIDI (about a second) to switch the home screen to an info screen
+with the same values, and hold it again to switch back. The name shows in
+normal size, up to 14 characters; the edit asterisks stay where they are;
+bank and preset are shown, not selectable (the stock screen still has its
+cursor rows):
+
+```
+*BIG LEAD BASS *
+*121.5 BPM  INT*
+*ARP DIV   1/16*
+*LFO1     6.847*
+ LFO2       1/8
+
+BNK:01 PRESET:07
+(ARP/SEQ status)
+```
+
+CLOCK shows INT, or EXT while following an external (MIDI) clock, here and
+on the TIMING page. Holding MIDI in a menu goes home with the info screen
+on; menus that close return to whichever home screen is on. It is off
+again after a power cycle. A short press of MIDI still opens the MIDI menu,
+now on release rather than on press (as PRESET does).
 
 ## How it works
 
@@ -410,10 +429,12 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   2 seconds of clock ticks, restarted when the tempo changes, so it settles
   within about a second and does not flicker; the stock estimate wobbles
   about +-1%.
-  Two more panel routines in the button handler open TIMING when MIDI is
-  held 0.8 s (the window the stock PRESET hold uses), by setting PRESET
-  EDIT's menu stack to PRESET EDIT 2 under TIMING, and move the MIDI menu
-  from the press to the release.
+  More panel routines add the info home screen: holding MIDI (0.8 s, the
+  window the stock PRESET hold uses) switches it, the home screen picker
+  (fn_70e4) returns the info pages while it is on, and the MIDI menu moves
+  from the press to the release. The info pages have display-only fields
+  only; name, bank and preset come from a routine on the panel's text
+  getter.
 
   ```
   sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
