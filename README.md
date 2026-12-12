@@ -23,7 +23,7 @@ flash it the usual way; Moog's update puts the synth back to stock.
   Saved with presets.
 - **TIMING page:** tempo to a tenth of a BPM, clock source, arp division,
   and both LFO rates in Hz or as divisions; tempo settable in whole BPM, and
-  the ARP RATE knob snaps to whole BPM.
+  the ARP RATE knob snaps to whole BPM. Hold MIDI to jump straight to it.
 - **Fix:** the ARP RATE LED no longer blinks when nothing is playing, and
   its flashes are short, so it no longer outshines the other LEDs.
 
@@ -261,6 +261,11 @@ set it in whole BPM. The ARP RATE knob snaps to whole BPM too, and those
 tempos run exactly (stock interpolation is off by up to 0.03 BPM). It
 changes the panel image.
 
+Hold MIDI (about a second) to jump straight to TIMING. BACK goes to PRESET
+EDIT 2, PRESET leaves, as if you had got there by hand. A short press of
+MIDI still opens the MIDI menu, now on release rather than on press (as
+PRESET does), so a hold does not flash the MIDI menu first.
+
 ## How it works
 
 The synth has two processors: a TI C2000 (C28x) running the synth engine,
@@ -405,6 +410,10 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   2 seconds of clock ticks, restarted when the tempo changes, so it settles
   within about a second and does not flicker; the stock estimate wobbles
   about +-1%.
+  Two more panel routines in the button handler open TIMING when MIDI is
+  held 0.8 s (the window the stock PRESET hold uses), by setting PRESET
+  EDIT's menu stack to PRESET EDIT 2 under TIMING, and move the MIDI menu
+  from the press to the release.
 
   ```
   sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \

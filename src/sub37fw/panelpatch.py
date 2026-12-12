@@ -95,18 +95,52 @@ def thumb_branch(src: int, dst: int, link: bool) -> bytes:
     return struct.pack("<HH", h1, h2)
 
 
+def find_link(img: bytes, page: int, label: str) -> tuple[int, int]:
+    """(record index, target menu) of the submenu link labelled `label` on the
+    page descriptor at `page`."""
+    _, counts, recs = struct.unpack_from("<3I", img, page)
+    for k in range(counts & 0xFFFF):
+        typ, item, _, target, _ = struct.unpack_from("<5I", img, recs + REC_SIZE * k)
+        if typ == REC_LINK:
+            s = struct.unpack_from("<I", img, item + 4)[0]
+            if _cstring(img, s) == label.encode():
+                return k, target
+    raise PanelPatchError(f"page {page:#x}: no link labelled {label!r}")
+
+
+def _reloc_word(img: bytes, rel: dict) -> int:
+    """Value of a data reloc: "word" (target as is), "link" (the menu a link
+    opens) or "cursor" (a menu cursor on that link: page index in byte 0,
+    record index in byte 1; the page's index in `menu`, a (pages, first page)
+    pair)."""
+    if rel["kind"] == "word":
+        return int(rel["target"], 0)
+    page = int(rel["page"], 0)
+    k, target = find_link(img, page, rel["label"])
+    if rel["kind"] == "link":
+        return target
+    count, first = struct.unpack_from("<2I", img, int(rel["menu"], 0))
+    p, r = divmod(page - first, 12)
+    if r or not 0 <= p < count:
+        raise PanelPatchError(f"page {page:#x} is not in menu {rel['menu']}")
+    return p | k << 8
+
+
 def _add_routine(img: bytearray, r: dict) -> None:
     """Append a Thumb routine and divert a stock spot into it. `bytes` is the
-    routine with its branch slots zeroed; each reloc fills one slot with a BL
-    or B.W to a fixed address; `entry` replaces 4 checked bytes at a stock
-    address with a B.W to the routine."""
+    routine with its branch and data slots zeroed; each reloc fills one slot:
+    a BL or B.W to a fixed address, or a data word (`_reloc_word`); `entry`
+    replaces 4 checked bytes at a stock address with a B.W to the routine."""
     code = bytearray.fromhex(r["bytes"])
     while len(img) % 4:
         img += b"\x00"
     at = len(img)
     for rel in r.get("relocs", []):
         k = int(rel["at"])
-        code[k:k + 4] = thumb_branch(at + k, int(rel["target"], 0), rel["kind"] == "bl")
+        if rel["kind"] in ("bl", "bw"):
+            code[k:k + 4] = thumb_branch(at + k, int(rel["target"], 0), rel["kind"] == "bl")
+        else:
+            struct.pack_into("<I", code, k, _reloc_word(img, rel))
     img += code
     e = r["entry"]
     addr, old = int(e["addr"], 0), bytes.fromhex(e["old"])

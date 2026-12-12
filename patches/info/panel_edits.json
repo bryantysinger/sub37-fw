@@ -80,6 +80,69 @@
         "addr": "0x2574",
         "old": "21465046"
       }
+    },
+    {
+      "label": "hold MIDI: open TIMING (under PRESET EDIT 2)",
+      "bytes": "802e01d100000000202e01d0000000000220606708a393e8070004f1d003186059609a600020d86001209862e66b46f02006000000000000000000000000000000000000",
+      "relocs": [
+        {
+          "at": 4,
+          "kind": "bw",
+          "target": "0x1356"
+        },
+        {
+          "at": 12,
+          "kind": "bw",
+          "target": "0x1526"
+        },
+        {
+          "at": 50,
+          "kind": "bw",
+          "target": "0x15b0"
+        },
+        {
+          "at": 56,
+          "kind": "word",
+          "target": "0xbe40"
+        },
+        {
+          "at": 60,
+          "kind": "cursor",
+          "menu": "0xbe40",
+          "page": "0xbc90",
+          "label": "TIMING        >>"
+        },
+        {
+          "at": 64,
+          "kind": "link",
+          "page": "0xbc90",
+          "label": "TIMING        >>"
+        }
+      ],
+      "entry": {
+        "addr": "0x1350",
+        "old": "802e40f0"
+      }
+    },
+    {
+      "label": "MIDI menu on release (was on press)",
+      "bytes": "18f0200f01d00000000000000000",
+      "relocs": [
+        {
+          "at": 6,
+          "kind": "bw",
+          "target": "0x16ca"
+        },
+        {
+          "at": 10,
+          "kind": "bw",
+          "target": "0x1542"
+        }
+      ],
+      "entry": {
+        "addr": "0x153c",
+        "old": "a80980f0"
+      }
     }
   ],
   "menu_pages": [

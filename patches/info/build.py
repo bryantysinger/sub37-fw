@@ -139,6 +139,7 @@ DIV_ASM = [
 def assemble(asm):
     """Assemble a routine: instruction strings (local branch targets as
     {LABEL}), ("label", name), ("bl" | "bw", external address) slots that
+    panelpatch fills, ("word" | "link" | "cursor", fields) data slots that
     panelpatch fills, ("adr", reg, label), ("align", n) and ("data", bytes).
     Passes repeat until every label's address is stable."""
     import keystone
@@ -163,7 +164,8 @@ def assemble(asm):
             elif line[0] == "data":
                 code += line[1]
             else:
-                relocs.append({"at": at, "kind": line[0], "target": line[1]})
+                fields = line[1] if isinstance(line[1], dict) else {"target": line[1]}
+                relocs.append({"at": at, "kind": line[0], **fields})
                 code += b"\x00" * 4
         if seen == labels:
             return bytes(code), relocs
@@ -180,6 +182,61 @@ def routine(asm=ROUTINE_ASM, label="encoder on _f rows: 0..16383 (was 0..127)",
 
 # The TIMING page, linked from line 7 of PRESET EDIT 2.
 PARENT_PAGE = 0xBC90
+LINK_LABEL = "TIMING        >>"
+PRESET_EDIT = 0xBE40           # the (2 pages, PRESET EDIT 1) menu, mode 2's first menu
+
+# Hold MIDI to open the TIMING page. The panel's button handler fn_112c
+# (r4 = UI object, r6 = buttons down and not consumed, r8 = buttons released,
+# bit 0x20 MIDI, 0x80 PRESET) opens a menu by setting the UI mode (+0x74);
+# each mode keeps its own menu stack at +0x78 + 0x2C x mode (five (menu,
+# cursor) entries, depth at +0x28; cursor = page, record, 0). PRESET opens
+# PRESET EDIT (mode 2) when held 0.8 to 1.6 s (0x1350) and acts on release
+# otherwise; MIDI opened the MIDI menu (mode 3) on press (0x153C).
+#
+# - MIDI_HOLD_ASM replaces the PRESET test at 0x1350, inside that 0.8-1.6 s
+#   window: with MIDI alone held it sets mode 2 with the stack PRESET EDIT 2
+#   (cursor on the TIMING link) under TIMING, as if reached by hand, so BACK
+#   goes to PRESET EDIT 2 and PRESET leaves; and marks MIDI consumed (+0x3C),
+#   so its release does nothing (the stock PRESET hold does the same).
+# - MIDI_RELEASE_ASM moves the MIDI menu from the press to the release, as
+#   PRESET does, so a hold does not flash the MIDI menu first.
+MIDI_HOLD_ASM = [
+    "cmp r6, #0x80",
+    "bne {MIDI}",
+    ("bw", "0x1356"),              # the stock PRESET hold
+    ("label", "MIDI"),
+    "cmp r6, #0x20",
+    "beq {GO}",
+    ("bw", "0x1526"),              # no hold: the press and release tests
+    ("label", "GO"),
+    "movs r0, #2",
+    "str r0, [r4, #0x74]",         # mode 2, PRESET EDIT
+    ("adr", "r3", "STACK"),
+    "ldm r3, {r0, r1, r2}",
+    "add.w r3, r4, #0xd0",         # mode 2's stack
+    "str r0, [r3]",
+    "str r1, [r3, #4]",
+    "str r2, [r3, #8]",
+    "movs r0, #0",
+    "str r0, [r3, #12]",           # TIMING from its first row
+    "movs r0, #1",
+    "str r0, [r3, #0x28]",         # depth 1: TIMING on top
+    "ldr r6, [r4, #0x3c]",
+    "orr r6, r6, #0x20",
+    ("bw", "0x15b0"),              # stores r6 as the consumed set
+    ("align", 4),
+    ("label", "STACK"),
+    ("word", f"{PRESET_EDIT:#x}"),
+    ("cursor", {"menu": f"{PRESET_EDIT:#x}", "page": f"{PARENT_PAGE:#x}", "label": LINK_LABEL}),
+    ("link", {"page": f"{PARENT_PAGE:#x}", "label": LINK_LABEL}),
+]
+MIDI_RELEASE_ASM = [
+    "tst.w r8, #0x20",
+    "beq {NO}",
+    ("bw", "0x16ca"),              # the stock MIDI menu (mode 3)
+    ("label", "NO"),
+    ("bw", "0x1542"),              # the next stock test
+]
 # --diag: a test build that shows the last button event code and the number
 # of events in place of CLOCK and ARP DIV, to map codes to buttons. Written
 # to diag/ so the normal build is untouched.
@@ -274,9 +331,11 @@ def main() -> int:
         "code": CODE,
         "routines": [routine(),
                      routine(DIV_ASM, "_f rows: division names for negative values, 4 significant digits on 7-wide rows",
-                             ("0x2574", "21465046"))],
+                             ("0x2574", "21465046")),
+                     routine(MIDI_HOLD_ASM, "hold MIDI: open TIMING (under PRESET EDIT 2)", ("0x1350", "802e40f0")),
+                     routine(MIDI_RELEASE_ASM, "MIDI menu on release (was on press)", ("0x153c", "a80980f0"))],
         "menu_pages": [{"title": "TIMING", "rows": [DIAG_ROWS.get(r["param"], r) if diag else r for r in ROWS],
-                        "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": "TIMING        >>"}}],
+                        "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": LINK_LABEL}}],
     }
     (out / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")
     print(f"{NAME}.json: {hi - lo + 1} words at {lo:#x}-{hi:#x}, tick {sym('info_tick'):#x}")

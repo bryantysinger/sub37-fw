@@ -1025,3 +1025,24 @@ a separate region) is open, and it matters for brick risk.
   parameter 14 (NRPN 414, RESERVED, three values). The patch now spans three
   freed blocks (0x3E4470, 0x3EC826, 0x3ECD34; built with
   `--gen_func_subsections`).
+- **Panel buttons, modes and menu stacks (2026-12-12, used in `info`).**
+  The panel's button handler `fn_112c(ui, now_us)` reads the buttons with
+  `fn_7590` (active low from the GPIO words at [ui + 0x6C] + 4/+8; bit 0x20
+  MIDI, 0x40 GLOBAL, 0x80 PRESET, 0x10 ENTER, 0x08 the menu select, 0x200 and
+  0x400 the MOD 1/2 control buttons). r6 = down and not consumed, r5 = newly
+  down, r8 = released; [ui + 0x3C] is the consumed set (a consumed button
+  gives no release), [ui + 0x28] the previous r6, [ui + 0x2C] the time of the
+  last change. The UI mode is [ui + 0x74] (`fn_970c` sets it, 0-10); each
+  mode keeps a menu stack at ui + 0x78 + 0x2C x mode: five entries of (menu,
+  cursor), depth at +0x28, top = entry[depth]. A menu is a (pages, first
+  page descriptor) pair (the table at 0xBD50); a cursor is (page index,
+  record index, 0). The modes' first menus come from .data (RLE24 at 0xF100
+  into 0x20005440): 0 the preset screen, 2 PRESET EDIT (0xBE40), 3 MIDI
+  (0xBDA8), 4 GLOBAL (0xBD88), 5/6 MOD 1/2 CONTROL. Stacks persist, so a
+  menu reopens where it was left. A link row (`fn_71ca`) pushes the current
+  (menu, cursor) and opens the link's pair at cursor 0; BACK (`fn_809a`)
+  pops. PRESET opens PRESET EDIT when held 0.8-1.6 s (0x1350) and leaves on
+  release (0x168C); MIDI and GLOBAL opened their menus on press (0x153C,
+  0x1536). `info` now holds MIDI for TIMING (0x1350, mode 2 with PRESET EDIT
+  2 under TIMING) and moves MIDI's menu to the release (0x153C);
+  `tests/test_midi_hold.py` runs the real handler under unicorn.
