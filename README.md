@@ -314,7 +314,8 @@ words are in use).
 Background and findings: [docs/notes.md](docs/notes.md) (processors, the
 parameter path, KNOB SHIFT, the update handler), [docs/format.md](docs/format.md)
 (the update file format), [docs/wave-stops.md](docs/wave-stops.md)
-(measurements and the latch design).
+(measurements and the latch design), [docs/mixer-levels.md](docs/mixer-levels.md)
+(where the mixer levels start to distort, and the INIT level).
 
 ## For developers
 

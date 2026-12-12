@@ -133,6 +133,12 @@ screen or a brief readout while turning RATE.
 - **Knob dispatcher:** one hook per knob call site shared by several mods,
   when two mods need the same site.
 
+## Measured
+
+- **Mixer levels (2026-12-12):** no knee; smooth, mostly third-order
+  distortion in the mixer/filter stage (before the VCA); DRIVE is the main
+  lever; INIT sets OSC 1 to CC 32. docs/mixer-levels.md.
+
 ## Tests still open
 
 - Moog's editor with presets that use the new PGM sources or slew (does it
