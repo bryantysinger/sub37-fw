@@ -1,6 +1,0 @@
-{
-  "name": "pad_test",
-  "base_version": "1.2.0",
-  "description": "TEST ONLY: pads the panel image with erased-flash bytes (0xFF) to 72 KB, past the 16-bit HEX line addresses, to check on hardware that a panel image over 64 KB flashes and boots. Apply last.",
-  "pad_to": "0x12000"
-}

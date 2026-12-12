@@ -1071,9 +1071,9 @@ a separate region) is open, and it matters for brick risk.
     0x14A8, display sp + 0x1704), feeds the value cache with `fn_4280`,
     presses buttons through `fn_112c` and renders `fn_32a4`'s frame buffer
     to a PNG.
-  - Size: the patched panel image is 65,496 bytes. 64 KiB is not a limit of
-    the update path (see "Panel update path" below); `images.ihex_lines` now
-    wraps line addresses past it.
+  - Size: the patched panel image is 65,496 bytes, 40 short of 64 KiB, which
+    is the panel processor's flash (see "Panel update path" below): a hard
+    ceiling.
   - `info` replaces the PRESET-hold test at 0x1350 (MIDI held: switch, or go
     home with it on), the MIDI press test at 0x153C (now on release), the
     page pick at 0x7138, the drawer's first page compare at 0x3330 (info
@@ -1104,9 +1104,19 @@ a separate region) is open, and it matters for brick risk.
   type 04 record is understood (32-bit segment, object + 0xB4, count at + 8)
   but its callback (0x3E62E9 at object + 2) sends a new COMMAND_DOWNLOAD for
   segment 0's address and the length received so far, which would restart
-  the write; Moog's images have none. So a panel image past 64 KiB needs
-  only wrapped line addresses and no type 04 records (`images.ihex_lines`;
-  limit set at 128 KiB, the smaller TM4C123 flash). The panel firmware writes
-  flash only once, to commit BOOTCFG (the boot-loader pin; 0x3DC4 area), and
-  keeps nothing else in flash. Hardware check: `patches/pad_test` pads the
-  image with 0xFF to 72 KiB (not yet flashed).
+  the write; Moog's images have none. `fn_3e61f8` follows the download
+  command with GET_STATUS (0x23, `fn_3e61de`), up to 100 tries, and returns
+  1 only for COMMAND_RET_SUCCESS (0x40); `fn_3e62f5` keeps the result at
+  object + 0xBF, the line count at + 1 and the low 16 bits of the length at
+  + 2. The panel firmware writes flash only once, to commit BOOTCFG (the
+  boot-loader pin; 0x3DC4 area), and keeps nothing else in flash.
+  **Hardware, 2026-12-12: a panel image padded to 72 KiB (0xFF) was not
+  taken.** Step 4 ran with the MIDI LED in the slow blink of the "waiting
+  for a file" state throughout, the synth stayed waiting after it, and a
+  power cycle brought back the previous panel image unchanged: the download
+  command was refused before any erase. The ROM boot loader refuses a
+  download beyond the end of flash, so the panel part has 64 KiB of flash;
+  the panel image is capped there (`images.PANEL_FLASH_MAX`). Room past the
+  stock image (62,008 bytes) is 3,528 bytes, nearly all used. More panel
+  work needs space reclaimed: superseded copies `panelpatch` leaves behind
+  (old record lists, templates), and unused stock code or data.

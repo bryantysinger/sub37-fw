@@ -115,6 +115,12 @@ screen or a brief readout while turning RATE.
   everyday build uses 2,384 of about 4,390 C28x words (2,006 free after
   PING's removal; largest run 453, about 296 with `diag_pwm`); RAM and
   panel flash have ample room.
+- **Panel flash (64 KiB, 40 bytes free).** The panel part has 64 KiB of
+  flash (a 72 KiB image was refused, 2026-12-12), and the everyday build is
+  40 bytes short of it. Before more panel work: let `panelpatch` reuse the
+  space of what it supersedes (old record lists, templates, items), then a
+  reachability pass on the panel code for unused stock code and data, as
+  `hexscan` did on the main side.
 - **More reclaimable code:** before space gets tight (under about 500
   words), use `analysis/c28x_reach.py` to size code reachable only through
   stock things we can give up: factory/test routines, assert strings (one
@@ -133,8 +139,6 @@ screen or a brief readout while turning RATE.
 - Moog's editor with presets that use the new PGM sources or slew (does it
   show or overwrite values it does not know?).
 - Panel recovery: re-sending stock steps 3 and 4 after a broken panel image.
-- Panel image past 64 KiB: `patches/pad_test` (0xFF padding to 72 KiB) should
-  flash and boot exactly as the unpadded build (notes.md, "Panel update path").
 - `lfo_slew` with the synth following external MIDI clock.
 - Control-tick load (on hold): how much of the 75 us tick (6,750 cycles at
   90 MHz) the stock firmware uses. Method: read CPU timer 1 (90 MHz) at the

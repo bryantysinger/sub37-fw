@@ -351,9 +351,6 @@ def apply(img: bytes, spec: dict) -> bytes:
         pages[page["key"]] = _add_page(img, page, strings)
     for r in spec.get("routines", []):
         _add_routine(img, r, pages)
-    if "pad_to" in spec:                    # test images: erased-flash bytes up to a length
-        n = int(spec["pad_to"], 0) if isinstance(spec["pad_to"], str) else int(spec["pad_to"])
-        img += b"\xff" * max(0, n - len(img))
     return bytes(img)
 
 

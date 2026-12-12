@@ -1,4 +1,4 @@
-"""Panel images past 64 KB: HEX line addresses wrap, no type 04 records, and
+"""Panel images: no type 04 records, at most 64 KB (the panel's flash), and
 the data stream (what the main processor forwards to the panel's boot
 loader, line by line in order) is the image."""
 
@@ -24,7 +24,7 @@ def stream(lines):
     return bytes(out)
 
 
-@pytest.mark.parametrize("size", [0x1000, 0xFFE0, 0x10000, 0x10010, 0x12000, 0x1FFF1])
+@pytest.mark.parametrize("size", [0x1000, 0xFFE0, 0xFFF1, 0x10000])
 def test_stream_is_the_image(size):
     img = bytes((i * 7 + 3) & 0xFF for i in range(size))
     lines = images.ihex_lines(img)
@@ -34,12 +34,17 @@ def test_stream_is_the_image(size):
     assert addrs == [(k * images.PANEL_LINE) & 0xFFFF for k in range(len(addrs))]
 
 
-def test_too_big_for_any_part():
+def test_larger_than_the_panel_flash_is_refused():
     with pytest.raises(ValueError):
-        images.ihex_lines(bytes(images.PANEL_FLASH_MAX + 1))
+        images.ihex_lines(bytes(0x10001))
 
 
-def test_pad_test_spec_pads_with_erased_bytes():
-    spec = json.loads((ROOT / "patches" / "pad_test" / "panel_edits.json").read_text())
-    out = panelpatch.apply(b"\x01" * 100, spec)
-    assert len(out) == 0x12000 and out[:100] == b"\x01" * 100 and set(out[100:]) == {0xFF}
+def test_everyday_panel_image_fits():
+    from sub37fw import panelpatch as P
+    img = (ROOT / "work" / "extract" / "panel_arm_1.2.0_00000000.bin")
+    if not img.exists():
+        pytest.skip("no extracted panel image")
+    out = img.read_bytes()
+    for n in ("pgm_sources", "arp_rhythm", "info"):
+        out = P.apply(out, json.loads((ROOT / "patches" / n / "panel_edits.json").read_text()))
+    assert len(out) <= images.PANEL_FLASH_MAX

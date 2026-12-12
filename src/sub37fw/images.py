@@ -101,20 +101,23 @@ def panel_image_from_message(fm: FlashMessage) -> bytes:
     return bytes(mem[a] for a in range(len(mem)))
 
 
-PANEL_FLASH_MAX = 0x20000      # smallest TM4C123 flash (128 KB); the part is not pinned down
+PANEL_FLASH_MAX = 0x10000      # the panel processor's flash (see below)
 
 
 def ihex_lines(image: bytes) -> List[str]:
-    """Intel HEX lines of a panel image, data records only. Past 64 KB the
-    16-bit line address wraps, with no extended-address (type 04) records:
-    the main processor sends the panel's ROM boot loader one download command
-    (address 0, the whole length from the announce header) and then streams
-    each line's data in order, ignoring the line address; a type 04 record
-    would make it send a new download command from address 0 with the length
-    seen so far (callback 0x3E62E9), restarting the write. See docs/notes.md,
-    "Panel update path"."""
+    """Intel HEX lines of a panel image, data records only.
+
+    The panel image cannot pass 64 KB. The main processor sends the panel's
+    ROM boot loader one download command (address 0, the whole length from
+    the announce header) and then streams each line's data in order; the
+    boot loader refuses a download past its flash (hardware, 2026-12-12: a
+    72 KB image was not taken, the MIDI LED kept the slow "waiting" blink, the
+    panel kept its old image), so the part has 64 KB. Line addresses would
+    wrap past 0xFFFF; a type 04 record must never be sent (its callback
+    0x3E62E9 starts a new download from address 0). docs/notes.md, "Panel
+    update path"."""
     if len(image) > PANEL_FLASH_MAX:
-        raise ValueError(f"panel image of {len(image)} bytes exceeds {PANEL_FLASH_MAX} bytes of flash")
+        raise ValueError(f"panel image of {len(image)} bytes exceeds the panel's {PANEL_FLASH_MAX} bytes of flash")
     out = []
     for off in range(0, len(image), PANEL_LINE):
         chunk = image[off:off + PANEL_LINE]
