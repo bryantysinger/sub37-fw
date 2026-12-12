@@ -13,7 +13,7 @@ later Moog releases), and from the project's Discord.
 | `knob_latch` | "some way to select 'exact' waveforms" (forum) | on hardware, v0.1.0 |
 | `lfo_slew` | slew on square/saw/ramp/S&H; sample-and-glide (forum) | on hardware, 8/8 `measure.lfoslew` checks, v0.2.0; saved with presets (NRPN 434/454) in v0.3.0 |
 | `pgm_sources` | new mod sources: SHFTRG (length 2-32 in the menu), RND.WALK; on the clock grid when synced | on hardware, saved with presets, v0.3.0; length row on hardware; grid stepping on hardware |
-| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like): ARP RHYTHM page, per preset; LOOP note order (Turing Machine-style) with MUTATE | rhythm: on hardware, saved with presets; LOOP: on hardware |
+| `arp_rhythm` | Euclidean arp rhythms (3-3-2 and the like), toggled by holding ARP ON; looping RND (Turing Machine-style) with MUTATE; ARP RHY / RND page, per preset | rhythm and LOOP on hardware; hold toggle and LOOP-on-RND built, not yet on hardware |
 | `lfo_range` | slower LFO rates (forum): hold HI RANGE for the hidden slow range, LED blinks | on hardware |
 | `info` | tempo readout, LFO rates in Hz or divisions: TIMING page | on hardware |
 | `arp_led` | ARP RATE LED blinking with the arp off (Moog-confirmed bug); too bright | on hardware: blinks only while playing, 30 ms flashes |

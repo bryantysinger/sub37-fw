@@ -455,6 +455,9 @@ class Emu:
                 a = self.addr(d, 1)
                 self.wr(a, self.rd(a) & k if mn == "AND" else self.rd(a) | k)
             return None
+        if mn == "XORB":
+            s(o[0], g(o[0]) ^ int(o[1][1:], 0))
+            return None
         if mn == "ANDB":
             s(o[0], g(o[0]) & int(o[1][1:], 0))
             return None

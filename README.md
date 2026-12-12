@@ -17,10 +17,10 @@ flash it the usual way; Moog's update puts the synth back to stock.
 - **New mod sources:** SHFTRG, a Turing Machine-style looping random
   sequence (2-32 steps), and RND.WALK, a random walk, in each MOD bus's PGM
   SRC menu.
-- **Euclidean arpeggiator:** an ARP RHYTHM page with steps, hits and
-  rotation (tresillo, cinquillo, four on the floor, ...), and a LOOP note
-  order: a Turing Machine-style looping phrase over the held notes, with a
-  mutation amount. Saved with presets.
+- **Euclidean arpeggiator:** Euclidean rhythms (tresillo, cinquillo, four
+  on the floor, ...) switched on and off by holding ARP ON, and a looping
+  random note order on RND, Turing Machine-style, with a mutation amount.
+  Saved with presets.
 - **TIMING page:** tempo to a tenth of a BPM, clock source, arp division,
   and both LFO rates in Hz or as divisions; tempo settable in whole BPM, and
   the ARP RATE knob snaps to whole BPM.
@@ -191,9 +191,14 @@ changes the panel image (the menu names), so it needs all four update steps.
 
 ### Euclidean arpeggiator (`arp_rhythm`)
 
-`arp_rhythm` gives the arpeggiator Euclidean rhythms. A new
-ARP RHYTHM page (PRESET EDIT 1, below KB TRNSPOSE) has STEPS (OFF or
-2-16), HITS (1-16) and ROTATE (0-15): HITS hits are spread as evenly as
+`arp_rhythm` gives the arpeggiator Euclidean rhythms. Hold ARP ON for half
+a second to turn the rhythm on or off; the ON LED blinks while the arp
+plays with the rhythm on. Holding ON with the arp off starts it with the
+rhythm on. A short press turns the arp on and off as before (on release,
+so the hold can be told apart); in step edit and while recording a
+sequence, ON works exactly as stock. A new ARP RHY / RND page (PRESET EDIT
+1, below KB TRNSPOSE) holds the pattern: STEPS (2-16), HITS (1-16) and
+ROTATE (0-15). HITS hits are spread as evenly as
 possible over STEPS arp clock steps (Bjorklund's algorithm), and the other
 steps are rests; the arp's note order advances only on hits. Some patterns,
 at a CLOCK DIV of 1/16:
@@ -209,13 +214,15 @@ at a CLOCK DIV of 1/16:
 
 The pattern restarts when the arp stops or all keys are released (with
 LATCH it keeps going). Swing, gate length and ratchets work as usual. The
-settings are saved with presets (NRPN 429, 431, 432); STEPS OFF, the
-default, is the stock arp. It also changes the panel image.
+settings and the on/off state are saved with presets (NRPN 429, 431, 432,
+and 414 for on/off); the rhythm is off after INIT. It also changes the panel
+image.
 
-The same page has a LOOP note order, after the Turing Machine: instead of
-up, down, order or random, each arp step plays a note picked by a looping
-sequence of random values. LOOP (OFF or 2-16) is the length of the loop,
-MUTATE (0-15) the chance that a value is replaced as it plays: 0 locks the
+The same page sets a looping RND, after the Turing Machine: with PATTERN on
+RND and RND LOOP set, each arp step plays a note picked by a looping
+sequence of random values instead of a fresh one. RND LOOP (OFF or 2-16) is
+the length of the loop, RND MUTATE (0-15) the chance that a value is
+replaced as it plays: 0 locks the
 phrase, 15 replaces nearly every step, and the chance grows as the square
 (5 is about one step in nine). The values map onto the held notes sorted by
 pitch, across the ARP RANGE octaves, so the phrase keeps its shape when
@@ -223,7 +230,8 @@ you play or latch a different chord: the pitch set is whatever you hold.
 It works with the rhythm (a 5-step loop over a 5-step pattern locks note
 and rhythm together), swing, gate and ratchets, and restarts from its first
 step when the arp stops or the keys are released. Saved with presets (NRPN
-456, 457); LOOP OFF is the stock note order. The sequencer is unaffected.
+456, 457). PATTERN on UP, DWN or ORDR, or RND LOOP OFF, is the stock note
+order. The sequencer is unaffected.
 
 ### Slow LFO range (`lfo_range`)
 

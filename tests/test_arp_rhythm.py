@@ -35,6 +35,24 @@ int octtab[3] = {0, 12, 24};
 #define REC_NOTE(r)   (((rec_t *)(r))->note)
 #define ELIGIBLE(r)   (((rec_t *)(r))->field != 0)
 #define OCT_TABLE(i)  octtab[i]
+/* ARP ON hold */
+uint16_t btn_mem[12];
+#define BTN_ADDR ((uintptr_t)btn_mem)
+uint32_t now_us;
+int new_press, new_release, step_sel = -1, seq_play, seq_rec, ui_ticks;
+uint16_t arp_on_now;
+int led_log[64], led_n;
+#define PRESSED(b)      (new_press ? (new_press = 0, 1) : 0)
+#define RELEASED(b)     (new_release ? (new_release = 0, 1) : 0)
+#define SETTER(i, v, o) (params[i] = (v), (i) == 10 ? (arp_on_now = (v)) : 0)
+#define LED(o, id, on)  (led_n < 64 ? led_log[led_n++] = (id) * 10 + (on) : 0)
+#define NOW()           now_us
+#define SEQ_PLAY()      seq_play
+#define SEQ_REC()       seq_rec
+#define UI_TICK(o)      (ui_ticks++)
+#define UI_OBJ          ((void *)0)
+#define STEP_SEL        step_sel
+#define ARP_ON_NOW      arp_on_now
 """
 
 
@@ -93,7 +111,8 @@ class Arp:
         self.obj[0x49] = 1
 
     def set(self, steps, hits, rotate=0):
-        self.params[29] = 0 if steps is None else steps - 1
+        self.params[14] = 0 if steps is None else 1    # rhythm on/off
+        self.params[29] = 0 if steps is None else steps - 2
         self.params[31] = hits - 1
         self.params[32] = rotate
 
@@ -110,6 +129,23 @@ def test_off_is_the_stock_arp(lib):
     a = Arp(lib)
     a.set(None, 3)
     assert a.run(20) == "x" * 20
+
+
+def test_off_keeps_the_pattern(lib):
+    a = Arp(lib)
+    a.set(8, 3)
+    a.params[14] = 0                              # toggled off: stock, settings kept
+    assert a.run(8) == "x" * 8
+    a.params[14] = 1
+    assert a.run(8) == "x..x..x."
+
+
+def test_steps_index_clamps_at_16(lib):
+    a = Arp(lib)
+    a.params[14] = 1
+    a.params[29] = 16383                          # MIDI max -> index 15 -> clamp 16 steps
+    a.params[31] = 0                              # 1 hit
+    assert a.run(16) == "x" + "." * 15
 
 
 def test_tresillo_repeats(lib):
@@ -145,7 +181,8 @@ def test_restarts_when_the_arp_stops(lib):
 
 def test_midi_values_scale_to_the_same_indices(lib):
     a = Arp(lib)
-    a.params[29] = 7 * 1024 + 10                  # index 7 -> 8 steps
+    a.params[14] = 1
+    a.params[29] = 6 * 1024 + 10                  # index 6 -> 8 steps
     a.params[31] = 2 * 1024 + 10                  # index 2 -> 3 hits
     assert a.run(8) == "x..x..x."
 
@@ -167,20 +204,20 @@ def test_panel_page_on_the_real_image():
     link = struct.unpack_from("<5I", out, r + 20 * 5)
     assert link[0] == 0x16C and link[2] == 0xFFFF
     lay, lab = struct.unpack_from("<2I", out, link[1])
-    assert lay == 16 << 16 | 7 and s(lab) == "ARP RHYTHM    >>"
+    assert lay == 16 << 16 | 7 and s(lab) == "ARP RHY / RND >>"
     one, page = struct.unpack_from("<2I", out, link[3])
     assert one == 1
     t, c, r = struct.unpack_from("<3I", out, page)
     assert c == 0x60006
     lines = s(t).split("\n")
-    assert lines[0] == "\\iARP RHYTHM      " and lines[2:7] == [
+    assert lines[0] == "\\iARP RHY / RND   " and lines[2:7] == [
         "STEPS:       ___", "HITS:         __", "ROTATE:       __",
-        "LOOP:        ___", "MUTATE:       __"]
+        "RND LOOP:    ___", "RND MUTATE:   __"]
     recs = [struct.unpack_from("<5I", out, r + 20 * k) for k in range(6)]
     assert [f[2] for f in recs] == [29, 31, 32, 56, 57, 0xFFFF]
     assert recs[5][:2] == (0x172, 0xB0C4)
     opts = struct.unpack_from("<4I", out, recs[0][1])
-    assert s(opts[3]).startswith("_*OFF|  2|") and s(opts[3]).endswith("| 16")
+    assert s(opts[3]).startswith("_*  2|  3|") and s(opts[3]).endswith("| 16")
     opts = struct.unpack_from("<4I", out, recs[3][1])
     assert s(opts[3]).startswith("_*OFF|  2|") and s(opts[3]).endswith("| 16")
     for k in range(5):                                        # stock parent records kept
@@ -216,6 +253,7 @@ class Loop(Arp):
         self.params[57] = mutate
         self.obj[0x4E] = octs - 1
         self.obj[0x59] = octdir
+        self.obj[0x58] = 3                        # PATTERN on RND
         self.hold(notes)
 
     def hold(self, notes, ineligible=()):
@@ -244,6 +282,13 @@ class Loop(Arp):
 
 def test_loop_off_leaves_the_stock_modes(lib):
     lp = Loop(lib, [60, 64, 67], length=None)
+    assert lp.pick() is None
+
+
+@pytest.mark.parametrize("pattern", [0, 1, 2, 4, 5])
+def test_loop_only_on_rnd(lib, pattern):
+    lp = Loop(lib, [60, 64, 67], length=8)
+    lp.obj[0x58] = pattern                        # UP, DWN, ORDR, SEQ, REC
     assert lp.pick() is None
 
 
@@ -335,3 +380,121 @@ def test_loop_restarts_with_a_new_phrase(lib):
     lp.lib.arp_rhythm_step(ctypes.byref(lp.obj))
     lp.obj[0x49] = 1
     assert lp.notes(3) == first
+
+
+# Holding ARP ON ----------------------------------------------------------
+
+class On:
+    def __init__(self, lib, arp_on=1, rhythm=0):
+        self.lib = lib
+        lib.arp_on_press.restype = ctypes.c_uint16
+        ctypes.memset(ctypes.addressof((ctypes.c_uint16 * 12).in_dll(lib, "btn_mem")), 0, 24)
+        self.params = (ctypes.c_uint16 * 200).in_dll(lib, "params")
+        for i in range(200):
+            self.params[i] = 0
+        for name, v in (("now_us", 0), ("new_press", 0), ("new_release", 0), ("step_sel", -1),
+                        ("seq_play", 0), ("seq_rec", 0), ("led_n", 0)):
+            self.var(name).value = v
+        ctypes.c_uint16.in_dll(lib, "arp_on_now").value = arp_on
+        self.params[10] = arp_on
+        self.params[14] = rhythm
+
+    def var(self, name):
+        t = ctypes.c_uint32 if name == "now_us" else ctypes.c_int
+        return t.in_dll(self.lib, name)
+
+    @property
+    def arp_on(self):
+        return ctypes.c_uint16.in_dll(self.lib, "arp_on_now").value
+
+    def press(self):
+        """A press event: returns what the handler gets (1 = act now)."""
+        self.var("new_press").value = 1
+        return self.lib.arp_on_press(None)
+
+    def release(self):
+        self.var("new_release").value = 1
+        return self.lib.arp_on_press(None)
+
+    def wait(self, us, step=10000):
+        for _ in range(us // step):
+            self.var("now_us").value += step
+            self.lib.arp_poll(None)
+
+    def leds(self):
+        n = self.var("led_n").value
+        return list((ctypes.c_int * 64).in_dll(self.lib, "led_log")[:n])
+
+
+def test_short_press_is_the_stock_toggle_on_release(lib):
+    o = On(lib)
+    assert o.press() == 0                         # deferred
+    o.wait(200000)
+    assert o.release() == 1                       # stock toggles now
+    assert o.params[14] == 0
+
+
+def test_hold_toggles_the_rhythm_while_held(lib):
+    o = On(lib)
+    o.press()
+    o.wait(490000)
+    assert o.params[14] == 0
+    o.wait(20000)
+    assert o.params[14] == 1                      # fired at 0.5 s, still held
+    assert o.release() == 0                       # no stock toggle after a hold
+    assert o.arp_on == 1
+    o.press()
+    o.wait(600000)
+    o.release()
+    assert o.params[14] == 0                      # second hold: off again
+
+
+def test_hold_from_off_starts_the_arp_with_the_rhythm(lib):
+    for rhythm in (0, 1):                         # whatever the stored setting
+        o = On(lib, arp_on=0, rhythm=rhythm)
+        o.press()
+        o.wait(600000)
+        assert o.release() == 0
+        assert o.arp_on == 1 and o.params[14] == 1
+
+
+def test_step_edit_and_rest_stay_stock(lib):
+    for setup in ("step_sel", "seq_play", "seq_rec"):
+        o = On(lib)
+        o.var(setup).value = 3 if setup == "step_sel" else 1
+        assert o.press() == 1                     # on the press, as stock
+        o.wait(800000)
+        assert o.release() == 0 and o.params[14] == 0
+
+
+def test_led_blinks_while_playing_with_the_rhythm(lib):
+    o = On(lib, arp_on=1, rhythm=1)
+    o.wait(1000000)
+    log = o.leds()
+    assert log and set(log) == {80, 81}           # LED 8, toggling
+    assert 3 <= len(log) <= 5                     # every 333 ms over 1 s
+
+
+def test_led_put_back_when_the_rhythm_goes_off(lib):
+    o = On(lib, arp_on=1, rhythm=1)
+    o.wait(400000)
+    o.params[14] = 0
+    o.var("led_n").value = 0
+    o.wait(50000)
+    assert o.leds() == [81]                       # arp on: LED steady on
+    o.wait(1000000)
+    assert o.leds() == [81]                       # and left alone
+
+
+def test_led_untouched_in_step_edit(lib):
+    o = On(lib, arp_on=1, rhythm=1)
+    o.var("step_sel").value = 0
+    o.wait(1000000)
+    assert o.leds() == []
+
+
+def test_ui_tick_still_runs(lib):
+    o = On(lib)
+    before = o.var("ui_ticks").value
+    o.wait(100000)
+    assert o.var("ui_ticks").value == before + 10

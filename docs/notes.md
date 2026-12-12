@@ -1010,3 +1010,18 @@ a separate region) is open, and it matters for brick risk.
     layouts.
   - **LEDs:** the KB OCTAVE LEDs show two brightness levels (dim one octave,
     bright two), so per-LED brightness exists on the panel side.
+- **ARP ON handler and the hold (2026-12-12, built in `arp_rhythm`).**
+  Button 0x4E, handler 0x3DC112: `fn_3ed721` on the button object (UI
+  object + 0x2DEE) for a new press (0x3DC117); then, with a step selected in
+  step edit (UI object + 0x35BF, signed, -1 = none) `fn_3dfb9c` toggles its
+  rest; while the sequencer plays or records (`fn_3dee03`, `fn_3dedfc` on the
+  arp object) `fn_3dfe90` enters a REST; otherwise ARP ON (parameter 10,
+  value at 0xCA62) is toggled through `fn_3daf8f(AL = 10, AH = value, XAR4 =
+  UI object)` (0x3DC580). Its callback 0x3D94E8 sets the ON LED,
+  `fn_3dad10(0xD080, 8, on)`. `arp_on_press` takes the new-press call and
+  defers only in the last case; `arp_poll` replaces the main loop's call to
+  the UI tick `fn_3dc895` (0x3EB246; info already holds the arp tick call at
+  0x3EB24D) to fire the hold and blink LED 8. The rhythm's on/off is
+  parameter 14 (NRPN 414, RESERVED, three values). The patch now spans three
+  freed blocks (0x3E4470, 0x3EC826, 0x3ECD34; built with
+  `--gen_func_subsections`).

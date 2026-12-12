@@ -39,7 +39,7 @@ def listing(tmp_path_factory):
 
 
 class Target:
-    def __init__(self, listing, notes, loop, mutate=0, octs=1, mode=2):
+    def __init__(self, listing, notes, loop, mutate=0, octs=1, mode=3):
         path, self.syms = listing
         self.e = e = Emu(path)
         for idx, slot in ((56, 0x9200), (57, 0x9201)):
@@ -95,6 +95,12 @@ def test_off_with_another_mode_compares_unequal(listing):
     assert t.hook() is None and t.e.cmp[0] != 0
 
 
+@pytest.mark.parametrize("mode", [0, 1, 2])
+def test_loop_set_but_pattern_not_rnd_is_stock(listing, mode):
+    t = Target(listing, [(60, 1), (64, 1)], loop=8, mode=mode)
+    assert t.hook() is None and t.e.get("AL") == mode
+
+
 def test_loop_leaves_through_the_epilogue_and_repeats(listing):
     t = Target(listing, [(67, 1), (60, 1), (64, 1)], loop=4)
     got = [t.hook() for _ in range(12)]
@@ -118,3 +124,94 @@ def test_loop_octaves(listing):
     got = [t.hook() for _ in range(16)]
     for n, o in got:
         assert o in (0, 1, 2) and n - 12 * o in (60, 64)
+
+
+# Holding ARP ON, on the built code -----------------------------------------
+
+PRESSED, RELEASED, SETTER, LED, NOW = 0x3ED721, 0x3ED71E, 0x3DAF8F, 0x3DAD10, 0x3EAA37
+SEQ_PLAY, SEQ_REC, UI_TICK = 0x3DEE03, 0x3DEDFC, 0x3DC895
+
+
+class Button:
+    def __init__(self, listing, arp_on=1, rhythm=0, step_sel=-1):
+        path, self.syms = listing
+        self.e = e = Emu(path)
+        e.wr32(PARAMS + 10 * 14 + 4, 0x9210)      # parameter 14 -> 0x9210
+        e.mem[0x9210] = rhythm
+        e.mem[0xCA62] = arp_on
+        e.mem[0xD080 + 0x35BF] = step_sel & 0xFFFF
+        self.now = 0
+        self.ev = None                            # "press" / "release"
+        self.sets, self.leds, self.ticks = [], [], 0
+        e.stub(NOW, lambda e: e.set("ACC", self.now))
+        e.stub(PRESSED, lambda e: e.set("AL", 1 if self.ev == "press" else 0))
+        e.stub(RELEASED, lambda e: e.set("AL", 1 if self.ev == "release" else 0))
+        e.stub(SEQ_PLAY, lambda e: e.set("AL", 0))
+        e.stub(SEQ_REC, lambda e: e.set("AL", 0))
+
+        def setter(e):
+            i, v = e.get("AL"), e.get("AH")
+            self.sets.append((i, v))
+            if i == 14:
+                e.mem[0x9210] = v
+            if i == 10:
+                e.mem[0xCA62] = v
+        e.stub(SETTER, setter)
+        e.stub(LED, lambda e: self.leds.append((e.get("AL"), e.get("AH"))))
+
+        def tick(e):
+            self.ticks += 1
+        e.stub(UI_TICK, tick)
+
+    def event(self, ev):
+        self.ev = ev
+        self.e.r["XAR4"] = 0x2DEE
+        self.e.call(self.syms["arp_on_press"])
+        self.ev = None
+        return self.e.get("AL")
+
+    def wait(self, us, step=10000):
+        for _ in range(us // step):
+            self.now += step
+            self.e.r["XAR4"] = 0xD080
+            self.e.call(self.syms["arp_poll"])
+
+
+def test_target_short_press_is_stock_on_release(listing):
+    b = Button(listing)
+    assert b.event("press") == 0
+    b.wait(200000)
+    assert b.event("release") == 1 and b.sets == []
+
+
+def test_target_hold_toggles_the_rhythm(listing):
+    b = Button(listing)
+    b.event("press")
+    b.wait(520000)
+    assert b.sets == [(14, 1)]
+    assert b.event("release") == 0
+
+
+def test_target_hold_from_off_starts_the_arp(listing):
+    b = Button(listing, arp_on=0, rhythm=1)
+    b.event("press")
+    b.wait(520000)
+    assert b.sets == [(14, 1), (10, 1)]
+
+
+def test_target_step_edit_is_stock(listing):
+    b = Button(listing, step_sel=4)
+    assert b.event("press") == 1
+    b.wait(800000)
+    assert b.sets == []
+
+
+def test_target_led_blinks_and_is_put_back(listing):
+    b = Button(listing, arp_on=1, rhythm=1)
+    b.wait(1000000)
+    assert {i for i, _ in b.leds} == {8} and {v for _, v in b.leds} == {0, 1}
+    b.leds.clear()
+    b.e.mem[0x9210] = 0                           # rhythm off
+    b.wait(20000)
+    assert b.leds == [(8, 1)]                     # steady on again
+    assert b.ticks == 102                         # the UI tick ran every pass

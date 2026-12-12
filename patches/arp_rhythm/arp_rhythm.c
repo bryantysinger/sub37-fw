@@ -23,7 +23,25 @@
  * (+0x49); while either is 0 the pattern position is reset, so a new phrase
  * starts at the pattern's first step (with LATCH the pattern keeps going).
  *
- * LOOP note order (Turing Machine-style). The stock step asks fn_3df0fb for
+ * Rhythm on/off: parameter 14 (spare, three values; nonzero = on), toggled
+ * by holding ARP ON (below); STEPS, HITS and ROTATE are kept while off.
+ * STEPS is 0-14 for 2-16 steps.
+ *
+ * Holding ARP ON. The ON handler (button 0x4E, 0x3DC112) asks fn_3ed721
+ * whether this is a new press (0x3DC117) and then: with a step selected in
+ * step edit (UI object +0x35BF >= 0) toggles that step's rest; while the
+ * sequencer records (fn_3dee03 / fn_3dedfc) enters a REST; otherwise
+ * toggles ARP ON (parameter 10) through fn_3daf8f. arp_on_press takes the
+ * fn_3ed721 call: in the first two cases it answers as fn_3ed721 does, on
+ * the press; in the third it waits, as lfo_range does for HI RANGE: a
+ * release within HOLD_US gives the stock toggle, on release; a hold turns
+ * the rhythm on and the arp on when the arp is off, and toggles the rhythm
+ * when it is on. arp_poll, in place of the main loop's call to the UI tick
+ * fn_3dc895 (0x3EB246), runs it and then fires holds and blinks the ON LED
+ * (fn_3dad10 id 8, set by parameter 10's callback) while the arp runs with
+ * the rhythm on, outside step edit, where that LED shows the step's rest.
+ *
+ * LOOP note order (Turing Machine-style), with PATTERN on RND only. The stock step asks fn_3df0fb for
  * the next note record; at 0x3DF13C, where it dispatches on the arp mode
  * (+0x58), arp_loop_hook (arp_rhythm_stubs.asm) calls arp_loop_pick first.
  * With LOOP on, that picks the note itself and the hook leaves fn_3df0fb
@@ -59,6 +77,8 @@
 #define OFS_ON      0x57u                           /* arp object: arp on */
 #define OFS_HELD    0x49u                           /* arp object: notes held */
 #define MAGIC       0x4152u                         /* "AR" */
+#define IDX_RHY_ON  14u                             /* rhythm on (spare, 3 values) */
+#define IDX_ARP_ON  10u
 #define IDX_LOOP    56u
 #define IDX_MUTATE  57u
 #define LOOP_MAGIC  0x4C50u                         /* "LP" */
@@ -90,6 +110,45 @@ typedef U16 (*elig_fn)(volatile void *, U16);
 #define ELIGIBLE(r)    ((elig_fn)0x3E53BAUL)((volatile void *)0xB0C0UL, REC_FIELD(r))
 #define OCT_TABLE(i)   (*(volatile int *)(0x123E3UL + (i)))
 #endif
+
+#ifndef BTN_ADDR
+#define BTN_ADDR 0x13EE0UL                          /* 10 words; free RAM */
+#endif
+#define HOLD_US     500000UL                        /* as HI RANGE / ARP SYNC */
+#define BLINK_US    333333UL                        /* as KNOB SHIFT's */
+#define BTN_MAGIC   0x4F4Eu                         /* "ON" */
+#define LED_ON      8u
+
+#ifndef PRESSED
+typedef U16 (*press_fn)(void *);
+typedef void (*setter_fn)(U16, U16, void *);
+typedef void (*led_fn)(void *, U16, U16);
+typedef U32 (*now_fn)(void *);
+typedef U16 (*query_fn)(void *);
+typedef void (*tick_fn)(void *);
+#define PRESSED(b)      ((press_fn)0x3ED721UL)(b)
+#define RELEASED(b)     ((press_fn)0x3ED71EUL)(b)
+#define SETTER(i, v, o) ((setter_fn)0x3DAF8FUL)((i), (v), (o))
+#define LED(o, id, on)  ((led_fn)0x3DAD10UL)((o), (id), (on))
+#define NOW()           ((now_fn)0x3EAA37UL)((void *)0xA040UL)
+#define SEQ_PLAY()      ((query_fn)0x3DEE03UL)((void *)0xA300UL)
+#define SEQ_REC()       ((query_fn)0x3DEDFCUL)((void *)0xA300UL)
+#define UI_TICK(o)      ((tick_fn)0x3DC895UL)(o)
+#define UI_OBJ          ((void *)0xD080UL)
+#define STEP_SEL        (*(volatile int *)(0xD080UL + 0x35BFUL))
+#define ARP_ON_NOW      (*(volatile U16 *)0xCA62UL)  /* parameter 10's value */
+#endif
+
+struct btn_state {
+    U16 magic;
+    U16 armed;                                      /* pressed, not yet released */
+    U32 t0;                                         /* press time */
+    U32 blink;
+    U16 fired;                                      /* the hold acted */
+    U16 phase;
+    U16 shown;                                      /* we are blinking the LED */
+};
+#define BT (*(volatile struct btn_state *)BTN_ADDR)
 
 struct loop_state {
     U16 magic;
@@ -179,6 +238,8 @@ volatile U16 *arp_loop_pick(volatile U16 *a)
     U16 len, m, v, n, octs, idx, oct, rank;
     int off;
 
+    if (a[0x58] != 3u)                              /* PATTERN not RND: stock */
+        return 0;
     len = index16(PARAM_VALUE(IDX_LOOP));
     if (len == 0u)
         return 0;
@@ -247,12 +308,14 @@ void arp_rhythm_step(void *arp)
 
     if ((!a[OFS_ON] || !a[OFS_HELD]) && LS.magic == LOOP_MAGIC)
         LS.pos = 0;                                 /* new phrase: loop from the top */
-    n = index16(PARAM_VALUE(IDX_STEPS));
-    if (n == 0u) {                                  /* OFF: stock arp */
+    if (PARAM_VALUE(IDX_RHY_ON) == 0u) {            /* rhythm off: stock arp */
         STOCK_STEP(arp);
         return;
     }
-    n += 1u;                                        /* 2..16 steps */
+    n = index16(PARAM_VALUE(IDX_STEPS));
+    if (n > 14u)
+        n = 14u;
+    n += 2u;                                        /* 2..16 steps */
     k = index16(PARAM_VALUE(IDX_HITS)) + 1u;
     if (k > n)
         k = n;
@@ -282,4 +345,65 @@ void arp_rhythm_step(void *arp)
     ST.pos = (ST.pos + 1u >= n) ? 0u : ST.pos + 1u;
     if (hit)
         STOCK_STEP(arp);
+}
+
+static void btn_init(U32 now)
+{
+    if (BT.magic == BTN_MAGIC)
+        return;
+    BT.magic = BTN_MAGIC;
+    BT.armed = BT.fired = BT.phase = BT.shown = 0;
+    BT.blink = now;
+}
+
+/* In place of fn_3ed721 in the ARP ON handler (XAR4 = button object). */
+U16 arp_on_press(void *btn)
+{
+    U32 now = NOW();
+
+    btn_init(now);
+    if (PRESSED(btn)) {
+        if (STEP_SEL >= 0 || SEQ_PLAY() || SEQ_REC())
+            return 1;                               /* step edit, REST: stock */
+        BT.armed = 1;
+        BT.fired = 0;
+        BT.t0 = now;
+        return 0;                                   /* wait: short or long */
+    }
+    if (RELEASED(btn) && BT.armed) {
+        BT.armed = 0;
+        return BT.fired ? 0u : 1u;                  /* short: the stock toggle */
+    }
+    return 0;
+}
+
+/* In place of the main loop's call to the UI tick (XAR4 = UI object). */
+void arp_poll(void *obj)
+{
+    U32 now;
+
+    UI_TICK(obj);
+    now = NOW();
+    btn_init(now);
+    if (BT.armed && !BT.fired && now - BT.t0 >= HOLD_US) {
+        BT.fired = 1;
+        if (!ARP_ON_NOW) {                          /* hold from off: on, with rhythm */
+            SETTER(IDX_RHY_ON, 1u, UI_OBJ);
+            SETTER(IDX_ARP_ON, 1u, UI_OBJ);
+        } else {
+            SETTER(IDX_RHY_ON, PARAM_VALUE(IDX_RHY_ON) ? 0u : 1u, UI_OBJ);
+        }
+    }
+    if (ARP_ON_NOW && PARAM_VALUE(IDX_RHY_ON) && STEP_SEL < 0) {
+        if (!BT.shown || now - BT.blink >= BLINK_US) {
+            BT.blink = now;
+            BT.phase = BT.shown ? BT.phase ^ 1u : 0u;
+            BT.shown = 1;
+            LED(UI_OBJ, LED_ON, BT.phase);
+        }
+    } else if (BT.shown) {                          /* put the stock LED back */
+        BT.shown = 0;
+        if (STEP_SEL < 0)
+            LED(UI_OBJ, LED_ON, ARP_ON_NOW ? 1u : 0u);
+    }
 }

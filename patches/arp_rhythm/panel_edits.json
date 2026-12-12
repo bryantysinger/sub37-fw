@@ -3,12 +3,11 @@
   "base_version": "1.2.0",
   "menu_pages": [
     {
-      "title": "ARP RHYTHM",
+      "title": "ARP RHY / RND",
       "rows": [
         {
           "label": "STEPS:",
           "options": [
-            "OFF",
             "  2",
             "  3",
             "  4",
@@ -72,7 +71,7 @@
           "param": 32
         },
         {
-          "label": "LOOP:",
+          "label": "RND LOOP:",
           "options": [
             "OFF",
             "  2",
@@ -94,7 +93,7 @@
           "param": 56
         },
         {
-          "label": "MUTATE:",
+          "label": "RND MUTATE:",
           "options": [
             " 0",
             " 1",
@@ -119,7 +118,7 @@
       "link": {
         "page": "0xbc84",
         "line": 7,
-        "label": "ARP RHYTHM    >>"
+        "label": "ARP RHY / RND >>"
       }
     }
   ]
