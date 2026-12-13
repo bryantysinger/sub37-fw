@@ -19,7 +19,7 @@ later Moog releases), and from the project's Discord.
 | `arp_led` | ARP RATE LED blinking with the arp off (Moog-confirmed bug); too bright | on hardware: blinks only while playing, 30 ms flashes |
 | `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
-| `lfo_fade` | LFO delay/fade-in for delayed vibrato (forum); LFO FADE page, hold KB RESET | emulator and host tests; not yet on hardware |
+| `lfo_fade` | LFO delay/fade-in for delayed vibrato (forum); LFO FADE page, hold KB RESET | on hardware |
 
 ## Small, in traced code (next candidates)
 
@@ -125,6 +125,28 @@ screen or a brief readout while turning RATE.
 - **Main flash is nearly full:** 475 words of the reclaimed space are free
   after `lfo_fade`. The next mod of any size needs more reclaimed code
   first (see "More reclaimable code").
+- **Space in our own mods** (measured 2026-12-12; do when a mod needs it):
+  - `arp_rhythm`'s `euclid_mask` (Bjorklund, 145 words) could be a
+    Bresenham-style counter (add HITS each step; at STEPS or more, subtract
+    STEPS and hit), about 20-30 words, saving about 120. Checked for all
+    136 (HITS, STEPS <= 16) pairs: every counter pattern is a rotation of
+    Bjorklund's; 90 are identical, 46 start elsewhere (cinquillo comes out
+    x.x.xx.x instead of x.xx.xx.), and no simple offset maps one onto the
+    other. Same rhythms reachable through ROTATE; only which ROTATE value
+    gives a given start changes for those 46. No division needed (the
+    counter avoids the run-time library).
+  - `info`'s MIDI-clock tempo fit (least squares; `tempo_tick` 199 +
+    `slope` 138 words): an end-to-end estimate over the same 2 s window
+    ((newest - oldest tick time) / ticks between) might save about 150;
+    USB jitter of about +-0.5 ms over 2 s is under 0.1 BPM at 120, but one
+    late tick at either end counts more than in the fit. Compare against
+    the current readout on hardware before swapping.
+  - The 21-word float reciprocal is compiled into `lfo_slew`,
+    `pgm_sources` and `lfo_fade` separately; one shared copy saves about
+    40, but patches cannot call each other yet (needs a fixed address or
+    a shared block in the build).
+  - `pgm_sources` (562 words; `pgm_source` 236, `step` 90, `init` 67):
+    perhaps 50-100 from a tighter rewrite, no specific change identified.
 - **More reclaimable code:** before space gets tight (under about 500
   words), use `analysis/c28x_reach.py` to size code reachable only through
   stock things we can give up: factory/test routines, assert strings (one
