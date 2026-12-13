@@ -254,8 +254,9 @@ a separate region) is open, and it matters for brick risk.
 - **Hidden "randomize patch":** `fn_3da86d` sets parameters 0x11-0x94 to
   random values and writes a random preset name. The button handler
   `fn_3dbe1b` calls it when two buttons (objects at +0x2726 and +0x2806) are
-  pressed together, after turning KNOB SHIFT off. Which buttons is not yet
-  identified.
+  pressed together, after turning KNOB SHIFT off. The buttons are KNOB SHIFT
+  and MUTE (confirmed on hardware 2026-12-12: each press of the pair gives
+  random knob and switch settings).
 - **ARP RATE LED dimming bug** (Moog-confirmed, 1.2.0): not yet traced. Start
   from the global LED brightness parameter the editor sets.
 - **`hexscan` (sscanf replacement).** `patches/hexscan/hexscan.c`, built with
