@@ -713,7 +713,8 @@ a separate region) is open, and it matters for brick risk.
   `fn_3e8b14(0xA00C, period)` at 0x3DF806 and returns; nothing else. One
   knob step is up to ~0.055 BPM near the top, so whole BPM can only be hit
   to within half a step; `info` hooks both calls and sets 60e6/BPM exactly
-  for values that are snapped whole BPM. The knob walker sets RATE at
+  for values that are snapped whole BPM (the knob snaps only with KNOB
+  SHIFT on, UI + 0x35A5, since 2026-12-13). The knob walker sets RATE at
   0x3DB98B (`LCR fn_3daf8f`, AL = parameter, AH = value; when synced it
   sets parameter 13, CLOCK DIV, via the table at 0x3EF890 instead, by the
   flag at *(0x1146C)). The panel's int and float sets arrive at 0x3E516F

@@ -27,15 +27,16 @@ flash it the usual way; Moog's update puts the synth back to stock.
   Saved with presets.
 - **TIMING page:** tempo to a tenth of a BPM, clock source, arp division,
   and both LFO rates in Hz or as divisions; tempo settable in whole BPM, and
-  the ARP RATE knob snaps to whole BPM. Hold MIDI for an info home screen
+  with KNOB SHIFT the ARP RATE knob snaps to whole BPM. Hold MIDI for an info home screen
   with the same values.
 - **Fix:** the ARP RATE LED no longer blinks when nothing is playing, and
   its flashes are short, so it no longer outshines the other LEDs.
 
-The synth behaves as stock until you use a mod, with two small exceptions:
-the ARP RATE knob snaps to whole BPM, and HI RANGE and KB RESET act when
-released rather than when pressed. MIDI, presets and modulation keep working as
-before. Details of each mod are in [The mods](#the-mods).
+The synth behaves as stock until you use a mod, with one small exception:
+HI RANGE, KB RESET, ARP ON and MIDI act when released rather than when
+pressed, so a hold can be told from a tap. MIDI, presets and modulation keep working as
+before. Details of each mod are in [The mods](#the-mods); a one-page summary
+of the controls is in [docs/user-guide.md](docs/user-guide.md).
 
 > **Disclaimer.** This is an unofficial modification, not made or endorsed by
 > Moog Music. Flashing modified firmware is at your own risk. Moog's normal
@@ -135,6 +136,7 @@ musical values" mode for six knobs. With KNOB SHIFT blinking:
 | OSC 2 FREQUENCY | semitones from −7 to +7 |
 | MOD 1 / MOD 2 PITCH AMT | −24, −19, −12, −7, −5, −4, −3, −2, −1, 0, +1, +2, +3, +4, +5, +7, +12, +19, +24 semitones |
 | FILTER KB TRACK | off, 1:2, 1:1, 2:1 |
+| ARP RATE | whole BPM (from `info`) |
 
 WAVE and KB TRACK snap to the stop nearest the knob's position, so each
 stop sits where the panel markings put it. OSC 2 FREQUENCY and PITCH AMT
@@ -290,8 +292,8 @@ panel cannot otherwise tell you:
 | LFO1, LFO2 | the rate in Hz when free-running, or the division (1/8, 1/4T, 8 ...) when synced |
 
 On the internal clock, TEMPO is also editable: the menu encoder or arrows
-set it in whole BPM. The ARP RATE knob snaps to whole BPM too, and those
-tempos run exactly (stock interpolation is off by up to 0.03 BPM). It
+set it in whole BPM. With KNOB SHIFT on, the ARP RATE knob snaps to whole
+BPM too (off, it is stock and continuous), and whole-BPM tempos run exactly (stock interpolation is off by up to 0.03 BPM). It
 changes the panel image.
 
 Hold MIDI (about a second) to switch the home screen to an info screen
@@ -487,7 +489,8 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
 
   TEMPO also sets the tempo: on the internal clock the menu encoder steps
   it in whole BPM (2 to 280); while following MIDI clock it is ignored.
-  The ARP RATE knob snaps to whole BPM too, with hysteresis so a resting
+  With KNOB SHIFT on, the ARP RATE knob snaps to whole BPM too (unshifted it
+  is stock), with hysteresis so a resting
   knob does not flicker between two values, and a snapped value runs at
   exactly 60,000,000 / BPM us (the stock table interpolation is off by up
   to 0.03 BPM). That holds wherever RATE is set, so presets and MIDI land

@@ -37,7 +37,8 @@
  *    segments of the float table at 0x3EF8E2 (2, 10, 30, 60, 120, 150, 180,
  *    220, 280 BPM at each eighth of the travel; fn_3df7d4). The RATE knob's
  *    setter call (0x3DB98B, shared with the synced path, which sets CLOCK DIV,
- *    parameter 13) goes through info_rate_knob(), which snaps parameter 3 to
+ *    parameter 13) goes through info_rate_knob(), which, with KNOB SHIFT on,
+ *    snaps parameter 3 to
  *    the value of the nearest whole BPM, holding the current one until the
  *    knob is HYS steps past its zone, so pot noise cannot flicker between
  *    two. The stored value is the snapped one, so presets keep it.
@@ -407,10 +408,14 @@ void info_rate_apply(U16 v)
         ((rapply_fn)0x3DF7D4UL)(v);
 }
 
-/* The RATE knob's setter call (0x3DB98B): AL = parameter, AH = value. */
+/* The RATE knob's setter call (0x3DB98B): AL = parameter, AH = value.
+ * Snaps only with KNOB SHIFT on (obj = UI object, flag as knob_latch). */
+#ifndef OFS_KNOB_SHIFT
+#define OFS_KNOB_SHIFT 0x35A5u
+#endif
 void info_rate_knob(U16 index, U16 value, void *obj)
 {
-    if (index == P_RATE)
+    if (index == P_RATE && ((volatile U16 *)obj)[OFS_KNOB_SHIFT] != 0u)
         value = whole_bpm(value, &ST->bpm);
     SETTER(index, value, obj);
 }

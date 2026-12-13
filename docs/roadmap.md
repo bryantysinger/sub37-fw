@@ -58,11 +58,6 @@ later Moog releases), and from the project's Discord.
 - **SHFT LEN default of 8 for new presets:** set it in the firmware's Init
   preset values (needs finding them). Older presets would still read 2.
 
-- **ARP RATE whole-BPM snap only with KNOB SHIFT** (from the 2026-12-12
-  review). `info` snaps the knob to whole BPM always, the one mod that
-  changes stock behaviour with nothing to opt in; on the shift layer it
-  would match the other snapping, unshifted staying continuous.
-
 ## Consistency (from the 2026-12-12 review)
 
 - **One feedback rule:** a blinking LED means its control is in an
@@ -83,7 +78,7 @@ themselves when a value arrives (tested).
 
 `info` (built): TIMING page off PRESET EDIT 2 with TEMPO, CLOCK source,
 ARP DIV and LFO 1/2 (Hz when free, division name when synced); TEMPO is
-editable in whole BPM and the RATE knob snaps to whole BPM (fine tempo in
+editable in whole BPM and, with KNOB SHIFT, the RATE knob snaps to whole BPM (fine tempo in
 tenths was considered and dropped). The page has room for no more rows
 (5 rows on lines 2-6, BACK on 7). Next on it: looping/synced envelopes (EG sync storage untraced), and later a dedicated
 screen or a brief readout while turning RATE.
