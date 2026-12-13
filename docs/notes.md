@@ -68,6 +68,11 @@ A running log. Each item says what it rests on, so it can be rechecked.
   on-change callback (2)]`. The index is NRPN − 400, and the ranges match the
   NRPN chart (16384 for continuous controls, 2 for switches, 21 for clock
   divisions). A callback of 0x3D8000 means none.
+- **Settings with few values take the plain index over NRPN**, not a value
+  scaled to 0-16383: SLOPE (NRPN 502) is set with 0-3, a switch with 0-1,
+  the envelope trigger source (526/548) with 0-2. Confirmed on hardware
+  2026-12-12 (the resonance script's slope check falls back to the plain
+  index when scaled values do not change the slope).
 - **CC path.** `fn_3e482e` handles channel messages. For an ordinary CC it
   calls `fn_3eb6d0`, which maps CC → table index through a byte map in the
   MIDI object (LSB CCs 32-63 fold onto 0-31), then scales value × range/128,
@@ -1145,3 +1150,43 @@ a separate region) is open, and it matters for brick risk.
     link's (1, page) pair in the append-only layout, harmless by luck; stale
     code once placed in a free region, which faulted. Link items are four
     words now. Stock link items are two words overlapping the next item.
+
+## Envelope blocks and reserved NRPNs (2026-12-12)
+
+The filter EG (NRPN 505-526, object at engine 0xC4C0 + 0x6C6) and amp EG
+(527-548, engine + 0x758) have identical layouts. The manual names 505-518
+and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
+
+| Filter / amp | Field | Status |
+|---|---|---|
+| 505-510 / 527-532 | DAHDSR (14-bit) | manual |
+| 511-512 / 533-534 | amounts | manual |
+| 513-517 / 535-539 | MULTI-TRIG, RESET, SYNC (+0x0C), LOOP, LATCH | manual |
+| 518 / 540 | CLOCK DIV (21 values) | manual |
+| 519 / 541 | flag at +0x0D | dead: read only by `fn_3e5e7f`, which has no callers or pointers |
+| 520 / 542 | ATTK EXP, flag at +0x0F | manual; read by the attack code `fn_3e5a31` |
+| 521 / 543 | bipolar 14-bit (`fn_3e5c57`, centre 8192), float at +0x20 | no reader found; probably dead |
+| 522, 524 / 544, 546 | callbacks are empty stubs | dead |
+| 523, 525 / 545, 547 | no callback | dead |
+| 526 / 548 | trigger source, 3 values, byte +0x19 | **live** (below) |
+
+- **Trigger source (526 filter EG, 548 amp EG).** Default 2, set by the
+  constructor `fn_3e5e8b`. `fn_3e59e2` and `fn_3e5ae0` read +0x19 to choose
+  which gate fires the envelope: 0 = the gate at +0x14 only, 1 = the gate at
+  +0x16 only, 2 = either. +0x14 points at engine byte 0xA68, +0x16 at 0xA69.
+  Gates are opened by `fn_3d9d30(engine, AL, AH = velocity, AR5 = source)`
+  and closed by `fn_3d9bb3(AL = source)`:
+  - source 0 (0xA68): ordinary note-on from the voice code (`fn_3e559d`);
+  - source 1 (0xA69): the footswitch handler `fn_3dc67c` (single caller
+    0x3DC9C2; switch object UI + 0x35D0 read through `fn_3ed747`, state at
+    UI + 0x35A7, polarity applied), velocity fixed at 0x40, closed on
+    release. It does this only for one footswitch function setting (0, read
+    as the GATE assignment, not yet matched to the menu name); other
+    settings make the footswitch act on a parameter instead.
+  So 0 = keys only, 1 = footswitch only, 2 = either (stock). Tested on
+  hardware with keys only: 0 and 2 behave as stock; 548 = 1 silences the
+  keys, as expected. The footswitch side is from the code and not yet
+  tested. Use: e.g. filter EG from the footswitch over held notes while the
+  amp EG follows the keys. The stored values sit with the other preset
+  values (0xA619 / 0xA61A, beside SLOPE at 0xA613), so a preset carries
+  the setting and loading one (or INIT) replaces it.

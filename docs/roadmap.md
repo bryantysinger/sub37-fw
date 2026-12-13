@@ -138,6 +138,10 @@ screen or a brief readout while turning RATE.
 - **Mixer levels (2026-12-12):** no knee; smooth, mostly third-order
   distortion in the mixer/filter stage (before the VCA); DRIVE is the main
   lever; INIT sets OSC 1 to CC 32. docs/mixer-levels.md.
+- **Resonance and DRIVE (2026-12-12):** passband loss with RESONANCE is the
+  same for every slope and follows ladder theory (14 dB at the singing
+  point); full DRIVE adds 13.9 dB and offsets the loss up to that point.
+  docs/resonance.md.
 
 ## Tests still open
 

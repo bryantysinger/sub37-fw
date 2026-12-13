@@ -1,0 +1,453 @@
+{
+ "date": "2026-12-12T15:36:41",
+ "midi": "Moog Sub 37",
+ "audio": "SSL 12",
+ "note_hz": 110.0,
+ "osc1_level": 32,
+ "slope_nrpn": "raw index",
+ "slope_rolloff_db_per_oct": {
+  "0": -5.1,
+  "1": -10.5,
+  "2": -15.6,
+  "3": -17.9
+ },
+ "slope_ok": true,
+ "res": [
+  {
+   "slope_db": 6,
+   "cutoff": 16383,
+   "loss_full_db": 17.35,
+   "loss_half_db": 11.08,
+   "sings_from": 0
+  },
+  {
+   "slope_db": 6,
+   "cutoff": 11138,
+   "loss_full_db": 19.14,
+   "loss_half_db": 11.67,
+   "sings_from": 6
+  },
+  {
+   "slope_db": 12,
+   "cutoff": 16383,
+   "loss_full_db": 17.13,
+   "loss_half_db": 11.08,
+   "sings_from": 0
+  },
+  {
+   "slope_db": 12,
+   "cutoff": 11138,
+   "loss_full_db": 18.31,
+   "loss_half_db": 11.67,
+   "sings_from": 16
+  },
+  {
+   "slope_db": 18,
+   "cutoff": 16383,
+   "loss_full_db": 17.03,
+   "loss_half_db": 11.08,
+   "sings_from": 0
+  },
+  {
+   "slope_db": 18,
+   "cutoff": 11138,
+   "loss_full_db": 18.02,
+   "loss_half_db": 11.67,
+   "sings_from": 24
+  },
+  {
+   "slope_db": 24,
+   "cutoff": 16383,
+   "loss_full_db": 16.97,
+   "loss_half_db": 11.08,
+   "sings_from": 0
+  },
+  {
+   "slope_db": 24,
+   "cutoff": 11138,
+   "loss_full_db": 17.94,
+   "loss_half_db": 11.7,
+   "sings_from": 32
+  }
+ ],
+ "drive_gain_full_db": 13.9,
+ "compensation": {
+  "6db_open": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.06,
+    "drive": 45.5
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.07,
+    "drive": 74.6
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.3,
+    "drive": 93.5
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.08,
+    "drive": 107.0
+   },
+   {
+    "resonance": 80,
+    "loss_db": 12.56,
+    "drive": 117.4
+   },
+   {
+    "resonance": 96,
+    "loss_db": 13.92,
+    "drive": null
+   },
+   {
+    "resonance": 112,
+    "loss_db": 15.85,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 17.35,
+    "drive": null
+   }
+  ],
+  "6db_2k": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.34,
+    "drive": 48.3
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.5,
+    "drive": 78.4
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.84,
+    "drive": 97.8
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.67,
+    "drive": 111.2
+   },
+   {
+    "resonance": 80,
+    "loss_db": 13.18,
+    "drive": 121.8
+   },
+   {
+    "resonance": 96,
+    "loss_db": 15.16,
+    "drive": null
+   },
+   {
+    "resonance": 112,
+    "loss_db": 17.39,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 19.14,
+    "drive": null
+   }
+  ],
+  "12db_open": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.06,
+    "drive": 45.5
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.06,
+    "drive": 74.5
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.3,
+    "drive": 93.5
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.08,
+    "drive": 107.0
+   },
+   {
+    "resonance": 80,
+    "loss_db": 12.56,
+    "drive": 117.4
+   },
+   {
+    "resonance": 96,
+    "loss_db": 13.89,
+    "drive": 126.9
+   },
+   {
+    "resonance": 112,
+    "loss_db": 15.69,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 17.13,
+    "drive": null
+   }
+  ],
+  "12db_2k": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.35,
+    "drive": 48.4
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.51,
+    "drive": 78.5
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.84,
+    "drive": 97.8
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.67,
+    "drive": 111.2
+   },
+   {
+    "resonance": 80,
+    "loss_db": 13.19,
+    "drive": 121.9
+   },
+   {
+    "resonance": 96,
+    "loss_db": 14.94,
+    "drive": null
+   },
+   {
+    "resonance": 112,
+    "loss_db": 16.82,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 18.31,
+    "drive": null
+   }
+  ],
+  "18db_open": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.06,
+    "drive": 45.5
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.06,
+    "drive": 74.5
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.3,
+    "drive": 93.5
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.08,
+    "drive": 107.0
+   },
+   {
+    "resonance": 80,
+    "loss_db": 12.56,
+    "drive": 117.4
+   },
+   {
+    "resonance": 96,
+    "loss_db": 13.88,
+    "drive": 126.8
+   },
+   {
+    "resonance": 112,
+    "loss_db": 15.61,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 17.03,
+    "drive": null
+   }
+  ],
+  "18db_2k": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.34,
+    "drive": 48.3
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.51,
+    "drive": 78.5
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.83,
+    "drive": 97.7
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.67,
+    "drive": 111.2
+   },
+   {
+    "resonance": 80,
+    "loss_db": 13.19,
+    "drive": 121.9
+   },
+   {
+    "resonance": 96,
+    "loss_db": 14.85,
+    "drive": null
+   },
+   {
+    "resonance": 112,
+    "loss_db": 16.61,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 18.02,
+    "drive": null
+   }
+  ],
+  "24db_open": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.05,
+    "drive": 45.4
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.06,
+    "drive": 74.5
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.3,
+    "drive": 93.5
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.08,
+    "drive": 107.0
+   },
+   {
+    "resonance": 80,
+    "loss_db": 12.56,
+    "drive": 117.4
+   },
+   {
+    "resonance": 96,
+    "loss_db": 13.87,
+    "drive": 126.8
+   },
+   {
+    "resonance": 112,
+    "loss_db": 15.57,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 16.97,
+    "drive": null
+   }
+  ],
+  "24db_2k": [
+   {
+    "resonance": 0,
+    "loss_db": 0.0,
+    "drive": 0.0
+   },
+   {
+    "resonance": 16,
+    "loss_db": 4.36,
+    "drive": 48.5
+   },
+   {
+    "resonance": 32,
+    "loss_db": 7.53,
+    "drive": 78.7
+   },
+   {
+    "resonance": 48,
+    "loss_db": 9.86,
+    "drive": 97.9
+   },
+   {
+    "resonance": 64,
+    "loss_db": 11.7,
+    "drive": 111.4
+   },
+   {
+    "resonance": 80,
+    "loss_db": 13.22,
+    "drive": 122.1
+   },
+   {
+    "resonance": 96,
+    "loss_db": 14.84,
+    "drive": null
+   },
+   {
+    "resonance": 112,
+    "loss_db": 16.55,
+    "drive": null
+   },
+   {
+    "resonance": 127,
+    "loss_db": 17.94,
+    "drive": null
+   }
+  ]
+ },
+ "seconds": 717
+}

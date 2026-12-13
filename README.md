@@ -315,7 +315,9 @@ Background and findings: [docs/notes.md](docs/notes.md) (processors, the
 parameter path, KNOB SHIFT, the update handler), [docs/format.md](docs/format.md)
 (the update file format), [docs/wave-stops.md](docs/wave-stops.md)
 (measurements and the latch design), [docs/mixer-levels.md](docs/mixer-levels.md)
-(where the mixer levels start to distort, and the INIT level).
+(where the mixer levels start to distort, and the INIT level),
+[docs/resonance.md](docs/resonance.md) (level lost to resonance, and the
+DRIVE that restores it).
 
 ## For developers
 
