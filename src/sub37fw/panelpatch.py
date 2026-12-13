@@ -35,6 +35,18 @@ updated.
                     "rows": [{"label": "STEPS:", "options": ["OFF", "  2", ...],
                               "param": 29}, ...],
                     "link": {"page": "0xbc84", "line": 7, "label": "ARP RHYTHM    >>"}}]
+
+4. Add a page to a menu (`menu_extra_pages`): a title and rows like (3), no
+   BACK and no link, appended as the menu's next page. A menu is a (pages,
+   first descriptor) pair and its descriptors are consecutive, so the
+   descriptors are copied with the new one after them and the pair updated
+   in place. The cursor moves on to the new page past the last row, as
+   between PRESET EDIT 1 and 2. Edits that address the menu's existing
+   descriptors by address must come before this one.
+
+    "menu_extra_pages": [{"menu": "0xbdc0", "title": "MOD 1 LFO FADE",
+                          "rows": [{"label": "FADE IN:", "options": ["OFF", " ON"],
+                                    "param": 73}, ...]}]
 """
 
 from __future__ import annotations
@@ -284,17 +296,9 @@ def _add_menu_row(img: bytearray, row: dict, strings: dict) -> None:
     _release(img, tmpl, old_tmpl_len)
 
 
-def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
-    def string(s: "bytes | int") -> int:
-        if isinstance(s, int):              # already in the image
-            return s
-        if s not in strings:
-            strings[s] = _append(img, s + b"\0")
-        return strings[s]
-
-    back_lay, back_str = struct.unpack_from("<2I", img, BACK_ITEM)
-    if _cstring(img, back_str) != b"(BACK)<<":
-        raise PanelPatchError(f"no (BACK)<< item at {BACK_ITEM:#x}")
+def _page_descriptor(img: bytearray, page: dict, string, back: bool) -> int:
+    """A page's template, items, records and descriptor: the title, rows on
+    lines 2-6, and BACK on line 7 when `back`. Returns the descriptor."""
     rows = page["rows"]
     if not 1 <= len(rows) <= 5:
         raise PanelPatchError("a page holds 1-5 rows (lines 2-6)")
@@ -312,14 +316,51 @@ def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
         item = _append(img, struct.pack("<4I", len(label) << 16 | line, lab,
                                         width << 16 | (col * 8) << 8 | line, opt))
         recs += struct.pack("<5I", REC_VALUE, item, int(row["param"]), 0, REC_HANDLER)
-    recs += struct.pack("<5I", REC_BACK, BACK_ITEM, NO_PARAM, 0, 0)
+    if back:
+        recs += struct.pack("<5I", REC_BACK, BACK_ITEM, NO_PARAM, 0, 0)
     while len(lines) < 7:
         lines.append("")
-    lines += ["    ", ""]
+    lines += ["    " if back else "", ""]
     tmpl = string("\n".join(lines).encode("latin1"))
     rec_addr = _append(img, recs)
-    n = len(rows) + 1
-    desc = _append(img, struct.pack("<3I", tmpl, n << 16 | n, rec_addr))
+    n = len(recs) // REC_SIZE
+    return _append(img, struct.pack("<3I", tmpl, n << 16 | n, rec_addr))
+
+
+def _add_menu_extra_page(img: bytearray, page: dict, strings: dict) -> None:
+    def string(s: "bytes | int") -> int:
+        if isinstance(s, int):
+            return s
+        if s not in strings:
+            strings[s] = _append(img, s + b"\0")
+        return strings[s]
+
+    menu = int(page["menu"], 0)
+    n, first = struct.unpack_from("<2I", img, menu)
+    if not 1 <= n <= 8:
+        raise PanelPatchError(f"no menu (pages, first page) pair at {menu:#x}")
+    for k in range(n):
+        _, counts, _ = struct.unpack_from("<3I", img, first + 12 * k)
+        if not 1 <= counts >> 16 <= 15:
+            raise PanelPatchError(f"menu {menu:#x}: no page descriptor at {first + 12 * k:#x}")
+    desc = _page_descriptor(img, page, string, back=False)
+    descs = bytes(img[first:first + 12 * n]) + bytes(img[desc:desc + 12])
+    _release(img, desc, 12)
+    struct.pack_into("<2I", img, menu, n + 1, _append(img, descs))
+
+
+def _add_menu_page(img: bytearray, page: dict, strings: dict) -> None:
+    def string(s: "bytes | int") -> int:
+        if isinstance(s, int):              # already in the image
+            return s
+        if s not in strings:
+            strings[s] = _append(img, s + b"\0")
+        return strings[s]
+
+    back_lay, back_str = struct.unpack_from("<2I", img, BACK_ITEM)
+    if _cstring(img, back_str) != b"(BACK)<<":
+        raise PanelPatchError(f"no (BACK)<< item at {BACK_ITEM:#x}")
+    desc = _page_descriptor(img, page, string, back=True)
 
     link = page["link"]
     parent, line = int(link["page"], 0), int(link["line"])
@@ -447,6 +488,8 @@ def _apply(img: bytearray, spec: dict) -> bytearray:
         _add_menu_row(img, row, strings)
     for page in spec.get("menu_pages", []):
         _add_menu_page(img, page, strings)
+    for page in spec.get("menu_extra_pages", []):
+        _add_menu_extra_page(img, page, strings)
     pages: dict = {}
     for page in spec.get("pages", []):
         pages[page["key"]] = _add_page(img, page, strings)

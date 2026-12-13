@@ -442,18 +442,25 @@ class Emu:
         if mn == "TBIT":
             self.tc = self.val(o[0], 1) >> int(o[1][1:], 0) & 1
             return None
-        if mn in ("AND", "OR"):
+        if mn in ("AND", "OR", "XOR") and (len(o) == 3 or o[1].startswith("#") or o[0] in ("AL", "AH")):
+            op = {"AND": lambda x, y: x & y, "OR": lambda x, y: x | y, "XOR": lambda x, y: x ^ y}[mn]
             if len(o) == 3:
                 v = self.val(o[1], 1)
                 k = int(o[2][1:], 0)
-                s(o[0], v & k if mn == "AND" else v | k)
+                s(o[0], op(v, k))
+                return None
+            if not o[1].startswith("#"):              # AL/AH op= loc16 (sets N, Z)
+                s(o[0], op(g(o[0]), self.val(o[1], 1)))
+                self.setcmp(g(o[0]), 0)
                 return None
             d, k = o[0], int(o[1][1:], 0)
             if self.isreg(d):
-                s(d, g(d) & k if mn == "AND" else g(d) | k)
+                s(d, op(g(d), k))
+                if d in ("AL", "AH"):
+                    self.setcmp(g(d), 0)
             else:
                 a = self.addr(d, 1)
-                self.wr(a, self.rd(a) & k if mn == "AND" else self.rd(a) | k)
+                self.wr(a, op(self.rd(a), k))
             return None
         if mn == "XORB":
             s(o[0], g(o[0]) ^ int(o[1][1:], 0))
@@ -480,8 +487,10 @@ class Emu:
             r = {"MPYF32": a * b, "ADDF32": a + b, "SUBF32": a - b}[mn]
             s(o[0], f2u(r))
             return None
-        if mn in ("MPYU", "MPY") and o[1] == "T":
+        if mn in ("MPYU", "MPY", "MPYXU") and o[1] == "T":
             a, b = g("T"), self.val(o[2], 1)
+            if mn == "MPYXU":                       # signed T x unsigned operand
+                a = s16(a)
             if mn == "MPY":
                 a, b = s16(a), s16(b)
             s(o[0], a * b)

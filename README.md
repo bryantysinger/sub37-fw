@@ -14,6 +14,10 @@ flash it the usual way; Moog's update puts the synth back to stock.
   ramp and S&H, per bus, saved with presets.
 - **Slow LFO range:** hold HI RANGE to reach the LFOs' hidden slow range
   (down to about 0.01 Hz); the LED blinks while it is on.
+- **LFO fade-in (delayed vibrato):** per MOD bus, the LFO waits a DELAY
+  after the note and then fades in over a FADE TIME (each 0 to 10 s), on a
+  second page of MOD 1/2 CONTROL; hold KB RESET to switch it on and off.
+  Saved with presets.
 - **New mod sources:** SHFTRG, a Turing Machine-style looping random
   sequence (2-32 steps), and RND.WALK, a random walk, in each MOD bus's PGM
   SRC menu.
@@ -29,8 +33,8 @@ flash it the usual way; Moog's update puts the synth back to stock.
   its flashes are short, so it no longer outshines the other LEDs.
 
 The synth behaves as stock until you use a mod, with two small exceptions:
-the ARP RATE knob snaps to whole BPM, and HI RANGE acts when released
-rather than when pressed. MIDI, presets and modulation keep working as
+the ARP RATE knob snaps to whole BPM, and HI RANGE and KB RESET act when
+released rather than when pressed. MIDI, presets and modulation keep working as
 before. Details of each mod are in [The mods](#the-mods).
 
 > **Disclaimer.** This is an unofficial modification, not made or endorsed by
@@ -76,12 +80,14 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
     --patch patches/pgm_sources/pgm_sources.json \
     --patch patches/arp_rhythm/arp_rhythm.json \
     --patch patches/info/info.json \
+    --patch patches/lfo_fade/lfo_fade.json \
     --panel-patch patches/pgm_sources/panel_edits.json \
     --panel-patch patches/arp_rhythm/panel_edits.json \
-    --panel-patch patches/info/panel_edits.json -o out
+    --panel-patch patches/info/panel_edits.json \
+    --panel-patch patches/lfo_fade/panel_edits.json -o out
 ```
 
-This writes four files, `out/s37-120-hx-kl-slew-rng-led-pgm-arp-info-pnl-1.syx`
+This writes four files, `out/s37-120-hx-kl-slew-rng-led-pgm-arp-info-fade-pnl-1.syx`
 to `...-4.syx`: the version, each patch's short name, and the update step.
 `--name` sets your own stem. Step 1 is always Moog's own (the tool says
 "identical to stock"). To build only some mods, leave out their lines; see
@@ -244,6 +250,32 @@ or press briefly, to go back to normal. A short press otherwise toggles
 normal and HI as before (on release instead of press). Synced, the slow
 range doubles each division: the slowest becomes 8 bars. The range is saved
 with presets.
+
+### LFO fade-in (`lfo_fade`)
+
+Delayed vibrato: after a note, a MOD bus's LFO stays silent for DELAY, then
+fades in linearly over FADE TIME. Scroll down past MOD 1 EDIT >> in MOD 1
+CONTROL (or MOD 2) to reach the bus's LFO FADE page:
+
+| Row | Sets |
+|---|---|
+| FADE IN | OFF / ON |
+| DELAY | 0 to 10 s (0.05 s steps at the short end) |
+| FADE TIME | 0 to 10 s |
+
+Holding the bus's KB RESET for half a second also switches FADE IN on or
+off; a short press toggles KB RESET as before (on release). While FADE IN
+is on, the KB RESET LED still shows KB RESET but inverts for a moment every
+0.7 s. Turning FADE IN on with both times at 0 sets 0.5 s and 1 s.
+
+The fade restarts when stock KB RESET would restart the LFO, whether or not
+KB RESET is on: on a note played with no other key held, on every note if
+the amp EG's MULTI-TRIG is on, and with the arpeggiator running and STEP 1
+RESET on, on the pattern's first note. So legato lines keep their vibrato.
+Only the LFO is faded, and only when it is the bus's source: PGM sources
+(SHFTRG, envelopes, ...) are not. The settings are saved with presets
+(NRPN 473/474 on/off, 459/478 DELAY, 475/523 FADE TIME, as indexes into
+the 30 times).
 
 ### TIMING page (`info`)
 
@@ -465,6 +497,15 @@ sub37fw build firmware/*1.2.0*.zip --version 1.2.0 \
   began as `probe`, a test build that established the display link (see
   docs/notes.md, including a `panelpatch` bug it exposed in `arp_rhythm`'s
   PRESET EDIT 1 edit, now fixed).
+- `lfo_fade` (1.2.0): the LFO fade-in ([The mods](#the-mods)). Scales the
+  LFO's value where the control tick feeds it to the bus (0x3DA416 /
+  0x3DA42B), restarts from the note-on handler under the stock KB RESET
+  condition (0x3D9DF8), takes the KB RESET handlers' press tests for the
+  hold, and runs its settings and LED from the main loop (0x3EB24A).
+  Settings in the spare preset parameters 59, 73, 74, 75, 78 and 123. The
+  panel half adds each bus's LFO FADE page as a second page of the MOD
+  CONTROL menu (`panelpatch`, `menu_extra_pages`). 566 words in six freed
+  blocks; needs `hexscan`.
 - `diag_pwm` (1.2.0): a diagnostic, not for everyday use. KNOB SHIFT + GLIDE
   TIME picks one of the main processor's PWM outputs and blinks it with a
   count code, which is how the output map in docs/notes.md was made.

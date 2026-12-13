@@ -19,6 +19,7 @@ later Moog releases), and from the project's Discord.
 | `arp_led` | ARP RATE LED blinking with the arp off (Moog-confirmed bug); too bright | on hardware: blinks only while playing, 30 ms flashes |
 | `diag_pwm` | (diagnostic) maps the main processor's PWM outputs | on hardware; map in docs/notes.md |
 | `hexscan` | (infrastructure) frees ~4,100 words of main flash | on hardware |
+| `lfo_fade` | LFO delay/fade-in for delayed vibrato (forum); LFO FADE page, hold KB RESET | emulator and host tests; not yet on hardware |
 
 ## Small, in traced code (next candidates)
 
@@ -28,9 +29,8 @@ later Moog releases), and from the project's Discord.
   levels at about 800 Hz); measure the audio for leakage against a stock
   build first. Where the stock code applies the brightness setting (global
   0xAC3E, 256 steps, set by the editor) to the other LEDs is not traced.
-- **LFO fade-in (delay/attack) and one-shot LFO.** Repeated forum requests.
-  Fade-in is post-processing on the LFO output, next to `lfo_slew`'s hook at
-  0x3EAB79. One-shot: the generator only resets its phase at the wrap when
+- **One-shot LFO.** Repeated forum requests (fade-in is built:
+  `lfo_fade`). The generator only resets its phase at the wrap when
   the flag at generator +0x10 is zero; untested whether setting it holds the
   LFO at the end of a cycle. `measure.lfoslew`'s machinery tests either.
 - **Triplet sync divisions from the knob.** SYNC maps the RATE knob through
@@ -39,6 +39,8 @@ later Moog releases), and from the project's Discord.
   MIDI). The arp uses the same table (0x3DB986). A table edit would give the
   knob all 21 divisions.
 - **LFO reset on legato notes without retriggering the amp EG** (forum).
+  Stock resets only on non-legato notes unless amp EG MULTI-TRIG is on
+  (notes.md, "KB RESET"), so this is a per-bus "reset every note" option.
 - **Hidden randomize patch.** `fn_3da86d`, run by KNOB SHIFT held + MUTE
   (button 0x27; see notes.md, "Button codes"). Document it for users; the forum asked for randomize "reachable from the Init
   button", with a degree setting.
@@ -115,11 +117,14 @@ screen or a brief readout while turning RATE.
   everyday build uses 2,384 of about 4,390 C28x words (2,006 free after
   PING's removal; largest run 453, about 296 with `diag_pwm`); RAM and
   panel flash have ample room.
-- **Panel flash (64 KiB).** The everyday image is 63,312 bytes (2,224
+- **Panel flash (64 KiB).** The everyday image is 63,904 bytes (1,632
   free) with dead stock code and superseded copies reused (notes.md, "Panel
   free space"); UDF-fill test image built, not yet on hardware. More, if
   needed: unused stock data (strings, pages no menu reaches), which needs a
   data reachability pass.
+- **Main flash is nearly full:** 475 words of the reclaimed space are free
+  after `lfo_fade`. The next mod of any size needs more reclaimed code
+  first (see "More reclaimable code").
 - **More reclaimable code:** before space gets tight (under about 500
   words), use `analysis/c28x_reach.py` to size code reachable only through
   stock things we can give up: factory/test routines, assert strings (one

@@ -26,7 +26,7 @@ DRAW, CACHE_PUT, BUTTONS = 0x32A4, 0x4280, 0x112C
 STUBS = {0x5D30: 80_000_000}            # SysCtlClockGet: the RCC registers read as 0 here
 
 
-def patched_image(names=("pgm_sources", "arp_rhythm", "info"), reuse=True, fill_free=False) -> bytes:
+def patched_image(names=("pgm_sources", "arp_rhythm", "info", "lfo_fade"), reuse=True, fill_free=False) -> bytes:
     """The everyday panel image, as `sub37fw build` makes it."""
     from sub37fw import panelpatch
     specs = [json.loads((ROOT / "patches" / n / "panel_edits.json").read_text()) for n in names]

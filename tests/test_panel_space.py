@@ -15,7 +15,7 @@ from sub37fw import images, panelpatch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
 STOCK = ROOT / "work" / "extract" / "panel_arm_1.2.0_00000000.bin"
-NAMES = ("pgm_sources", "arp_rhythm", "info")
+NAMES = ("pgm_sources", "arp_rhythm", "info", "lfo_fade")
 
 
 def specs():

@@ -66,7 +66,7 @@ def test_edited_pages_keep_their_trailing_fields():
         pytest.skip("no extracted panel image")
     img = STOCK.read_bytes()
     out = img
-    for n in ("pgm_sources", "arp_rhythm", "info"):
+    for n in ("pgm_sources", "arp_rhythm", "info", "lfo_fade"):
         out = panelpatch.apply(out, json.loads(
             (ROOT / "patches" / n / "panel_edits.json").read_text()))
     out += b"\x5a" * 64                     # anything appended later must not matter

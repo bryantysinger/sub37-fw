@@ -416,6 +416,13 @@ a separate region) is open, and it matters for brick risk.
   each bus's KB RESET flag (synth +0x5B2 MOD 1, +0x5B4 MOD 2) and, for the
   first note or when +0x59B is set, calls the LFO reset `fn_3eab81` with the
   LFO object: at 0x3D9DE0 (MOD 1) and 0x3D9DF2 (MOD 2), its only callers.
+  The condition, traced 2026-12-12: AR3 = the first-note flag +0xA6A (set
+  when the note opened gate 0xA68 from closed, i.e. no key was held), or,
+  when the arp is on (0xA357) and STEP 1 RESET (+0x5A4, parameter 16) is
+  set, the arp's own first-step flag (DP 0x296 @0x15); the reset runs when
+  AR3 == 1 or +0x59B is set, and +0x59B is amp EG MULTI-TRIG (parameter
+  135, NRPN 535). So stock KB RESET does not reset on legato notes unless
+  amp MULTI-TRIG is on. `lfo_fade` restarts its fades on the same test.
   `fn_3eab81` calls `fn_3e8b18` (the clock-sync side) and, when the LFO's
   +0x5E pointer reads 0 (not synced), `fn_3e7f82` on the generator.
   `pgm_sources` takes both calls (`pgm_kbr1/2`), sets a flag in its state
@@ -992,6 +999,15 @@ a separate region) is open, and it matters for brick risk.
   never means unused. Free: 14-bit 59, 75, 78, 123; small 14, 39, 64, 73,
   74, 76, 77 (all "(RESERVED)" in the manual). Some RESERVED rows (415,
   519, 521, 522, 524) have real callbacks; leave them alone.
+  **Correction (2026-12-12): 39 and 64 are not spare.** They are CTRL4 SRC
+  (MOD 1 / MOD 2 CONTROL pages, five values); `fn_3d9831` reads them through
+  the stored-value pointer in their parameter-table entries (DP 0x457 @0xC,
+  DP 0x45B @0x6), which neither the DP scan of current values nor the
+  pointer scan saw. A scan for any access into a candidate's table entry
+  finds those two and 157 and 161, and nothing for 14, 59, 73-78 or 123.
+  "(RESERVED)" in the manual does not mean unused (439 and 464 are
+  "(RESERVED)" there). Now used by `lfo_fade`: 59, 73, 74, 75, 78, 123.
+  Left: small 76, 77 (six values each), untested.
 - **From the manual (2026-12-12, Subsequent 37 manual, 2017 edition).**
   - **PANEL (button 261):** selects PANEL performance mode (the sound
     follows the knobs; non-knob settings and the sequence live in a
@@ -1191,3 +1207,39 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   amp EG follows the keys. The stored values sit with the other preset
   values (0xA619 / 0xA61A, beside SLOPE at 0xA613), so a preset carries
   the setting and loading one (or INIT) replaces it.
+
+## LFO fade-in (`lfo_fade`, 2026-12-12)
+
+- **Where the LFO meets the bus.** The control tick `fn_3da3fc` writes each
+  bus's source value (CLA bus field +0, MOD 1 at 0x80C0, MOD 2 at 0x80DA):
+  for SOURCE 5 (F.EG/PGM) from `fn_3da088`, otherwise the LFO output at
+  engine + 0x856 (MOD 1, LFO object + 0x6C) or + 0x8C4 (MOD 2), loaded at
+  0x3DA416 / 0x3DA42B (`MOVL XAR0,#off ; MOV32 R0H,*+XAR2[AR0]`, then a
+  branch past the PGM call). `lfo_fade` puts a call returning output x gain
+  there. Scaling the stored LFO output instead would break `lfo_slew`, which
+  uses it as its filter state, and would also fade CTRL4 SRC = LFO and the
+  other bus's LFO-rate destination. The rate LED follows the bus value, so
+  it shows the fade.
+- **Restart.** At 0x3D9DF8, after both KB RESET tests, the note-on handler
+  calls the VARIANCE routine with XAR4 = XAR2 = engine; AR3 still holds the
+  first-note flag (callee-saved). The stub tests AR3 == 1 or engine +
+  0x59B and continues into `fn_3d9d0b` (LB, return address untouched).
+- **Buttons.** KB RESET handlers: 0x58 at 0x3DC040 (button object UI +
+  0x301E, parameter 0x1A, UI copy +0x8C) and 0x5B at 0x3DC006 (+0x30C6,
+  0x33, +0x8E); new-press calls at 0x3DC045 / 0x3DC00B. LEDs (`fn_3dad10`):
+  0x14 MOD 1, 0x1F MOD 2, set by the KB RESET callbacks 0x3D928C /
+  0x3D8FDC from 0xCA72 / 0xCA74. `fn_3dad10` only sets a bit in the UI
+  object's LED bitmap, so the main-loop poll rewrites it every pass.
+- **Poll.** The main loop's `LCR 0x3EC6D7` (0x3EB24A, XAR4 = R7H; that
+  function returns 1 and the loop ignores it) is free of other patches;
+  `fade_poll` calls it first. 0x3EB246 (UI tick) and 0x3EB24D (arp tick)
+  are taken by `arp_rhythm` and `info`.
+- **Panel.** A menu's pages are consecutive descriptors after its (pages,
+  first) pair; the cursor walks from the last record of one page to the
+  first of the next (PRESET EDIT 1 to 2). MOD 1/2 CONTROL (pairs 0xBDC0 /
+  0xBDD0) had one page each; `menu_extra_pages` copies the descriptor and
+  appends the LFO FADE page. No BACK: as on PRESET EDIT 2, the top-level
+  menu is left with its button.
+- **Space.** 566 words in six freed blocks; the everyday build now leaves
+  475 words of the reclaimed space free (largest run 184, where `diag_pwm`
+  sits in its own builds). Panel image 63,904 bytes (1,632 free).

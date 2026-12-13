@@ -44,7 +44,7 @@ def test_everyday_panel_image_fits():
     img = (ROOT / "work" / "extract" / "panel_arm_1.2.0_00000000.bin")
     if not img.exists():
         pytest.skip("no extracted panel image")
-    out = img.read_bytes()
-    for n in ("pgm_sources", "arp_rhythm", "info"):
-        out = P.apply(out, json.loads((ROOT / "patches" / n / "panel_edits.json").read_text()))
+    specs = [json.loads((ROOT / "patches" / n / "panel_edits.json").read_text())
+             for n in ("pgm_sources", "arp_rhythm", "info", "lfo_fade")]
+    out = P.apply_all(img.read_bytes(), specs)          # as sub37fw build places it
     assert len(out) <= images.PANEL_FLASH_MAX
