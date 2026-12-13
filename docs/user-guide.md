@@ -56,4 +56,4 @@ A short press still does the stock job, on release.
 - The ARP RATE LED only blinks while the arp or sequencer plays.
 - Back to stock: flash Moog's 1.2.0 update files.
 
-github.com/bryantysinger/sub37-fw (describes commit 8f3aeb2, 13 Dec 2026)
+github.com/bryantysinger/sub37-fw (describes commit 3eefdcb, 13 Dec 2026)
