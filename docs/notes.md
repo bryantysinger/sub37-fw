@@ -1006,7 +1006,9 @@ a separate region) is open, and it matters for brick risk.
   pointer scan saw. A scan for any access into a candidate's table entry
   finds those two and 157 and 161, and nothing for 14, 59, 73-78 or 123.
   "(RESERVED)" in the manual does not mean unused (439 and 464 are
-  "(RESERVED)" there). Now used by `lfo_fade`: 59, 73, 74, 75, 78, 123.
+  "(RESERVED)" there). Now used by `lfo_fade`: 59, 73, 74, 75, 78, 123,
+  confirmed on hardware 2026-12-12: saved, recalled after another preset,
+  and read back on the LFO FADE page after a power cycle.
   Left: small 76, 77 (six values each), untested.
 - **From the manual (2026-12-12, Subsequent 37 manual, 2017 edition).**
   - **PANEL (button 261):** selects PANEL performance mode (the sound
