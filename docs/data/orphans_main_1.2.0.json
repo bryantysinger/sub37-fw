@@ -1,13 +1,13 @@
 {
- "description": "Unreached C28x code in the stock main image (firmware 1.2.0), after the scanf-parser reclaim: orphan runs that no reached code calls, jumps to or holds a pointer to (image and RAM-init data scanned for 32-bit pointers). Excludes the copied ramfuncs (0x3EDAD1-0x3EDD12), the CLA program (0x3EDD14-0x3EE67F), data past 0x3EE689 and runs whose addresses appear as immediates. Labels from analysis/c28x_libfuzzy.py against TI usblib/RTS/driverlib and from reading the code. Produced by analysis/c28x_space.py.",
+ "description": "Unreached C28x code in the stock main image (firmware 1.2.0), after the scanf-parser reclaim: orphan runs that no reached code calls, jumps to or holds a pointer to (image and RAM-init data scanned for 32-bit pointers). The copied ramfuncs (0x3EDAD1-0x3EDD12) count as reached roots (corrected 2026-12-15) and are excluded, the CLA program (0x3EDD14-0x3EE67F), data past 0x3EE689 and runs whose addresses appear as immediates. Labels from analysis/c28x_libfuzzy.py against TI usblib/RTS/driverlib and from reading the code. Produced by analysis/c28x_space.py.",
  "firmware": "1.2.0",
- "total_words": 12714,
+ "total_words": 12553,
  "groups": {
   "USB host stack": 5189,
   "USB driverlib (unused calls)": 599,
-  "TI run-time library": 1422,
+  "TI run-time library": 1294,
   "startup (keep)": 172,
-  "Moog code": 5332
+  "Moog code": 5299
  },
  "runs": [
   {
@@ -2766,12 +2766,12 @@
   },
   {
    "start": "0x3e9ea6",
-   "end_exclusive": "0x3e9f26",
-   "words": 128,
-   "group": "TI run-time library",
-   "identity": "RTS C++ vec_newdel",
-   "confidence": "medium",
-   "reclaim": true
+   "end_exclusive": "0x3e9edf",
+   "words": 57,
+   "group": "Moog code",
+   "identity": "Moog: beside the message-queue push fn_3E9EDF/fn_3E9F0F (live, called from RAM code); uses C++ array new",
+   "confidence": "low",
+   "reclaim": false
   },
   {
    "start": "0x3e9f5a",
@@ -3072,8 +3072,8 @@
   },
   {
    "start": "0x3ec213",
-   "end_exclusive": "0x3ec277",
-   "words": 100,
+   "end_exclusive": "0x3ec21d",
+   "words": 10,
    "group": "Moog code",
    "identity": "Moog C++ setters (store + notify fn_3ec1a5)",
    "confidence": "medium",

@@ -144,10 +144,12 @@ screen or a brief readout while turning RATE.
     perhaps 50-100 from a tighter rewrite, no specific change identified.
 - **More reclaimable code:** sized 2026-12-14 (notes.md, "Unreached code
   in the main image"; `docs/data/orphans_main_1.2.0.json`): the unused USB
-  host stack, driverlib USB calls and run-time library pieces give 7,210
-  words in 45 runs (5,977 in runs of 100 or more; largest 2,213). Before
-  using them: a trap-fill test image on hardware, then a build option that
-  frees them as hexscan does for the parser.
+  host stack, driverlib USB calls and run-time library pieces give 7,082
+  words in 44 runs (5,849 in runs of 100 or more; largest 2,213). Not verified
+  on hardware: the first trap-fill test (notes.md, "Trap-fill test")
+  showed a gap in the analysis and left the unit unbootable. Before using
+  them: a recovery path proven on the unit (JTAG), then a verification
+  test, then a build option that frees them as hexscan does the parser.
 - **More simultaneous mod destinations.** Feasible without touching the CLA
   program: each bus's modulation signal before the amounts is in shared RAM,
   and the PGM destination is a generic stored + offset path (`fn_3d9695`).

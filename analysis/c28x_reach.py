@@ -32,6 +32,9 @@ import sys
 
 CODE_LO, CODE_HI = 0x3D8000, 0x3EFBFA
 ENTRY = 0x3ED621
+# Copied to RAM 0x50 at start-up (0x3ED1B7-0x3ED1BF) and run from there; its
+# calls into flash are absolute, so every instruction in it is a root.
+RAMFUNCS = (0x3EDAD1, 0x3EDD13)
 
 HEAD = re.compile(r"^([0-9a-f]{8})\s+([0-9a-f]{4})\s+(\S.*)$")
 CONT = re.compile(r"^([0-9a-f]{8})\s+([0-9a-f]{4})\s*$")
@@ -98,6 +101,10 @@ def walk(starts, ins, size, block=frozenset()):
     return seen
 
 
+def ram_roots(ins):
+    return {a for a in ins if RAMFUNCS[0] <= a < RAMFUNCS[1]}
+
+
 def pointer_roots(words, base, ins):
     out = set()
     for i in range(len(words) - 1):
@@ -147,7 +154,7 @@ def main(argv=None):
                 return reach
             reach |= walk(extra, ins, size, block=block)
 
-    keep = closure(({ENTRY} | ptr_roots) - {excl})
+    keep = closure(({ENTRY} | ptr_roots | ram_roots(ins)) - {excl})
     via = walk([excl], ins, size)
     free = sorted(via - keep)
 

@@ -69,7 +69,7 @@ def main(argv=None):
                 return reach
             reach |= R.walk(extra, ins, size, block=block)
 
-    keep = closure(({R.ENTRY} | ptr_roots) - {excl})
+    keep = closure(({R.ENTRY} | ptr_roots | R.ram_roots(ins)) - {excl})
     via = R.walk([excl], ins, size) - keep
 
     n = IMG_END - R.CODE_LO

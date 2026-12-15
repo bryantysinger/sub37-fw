@@ -1296,10 +1296,11 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
 - **Method.** `analysis/c28x_space.py` classes every word of the image with
   `c28x_reach`'s walk (entry point, 32-bit code pointers stored anywhere in
   flash or the initial RAM image, address immediates in reached code):
-  74,020 reached, 4,106 freed (the hexscan parser), 167 referenced, 18,697
-  orphan. Of the orphans, 12,714 words in 374 runs are code once the copied
+  74,732 reached, 4,106 freed (the hexscan parser), 167 referenced, 17,985
+  orphan. Of the orphans, 12,553 words in 374 runs are code once the copied
   regions (ramfuncs 0x3EDAD1-0x3EDD12, run from RAM 0x50 and holding
-  InitFlash; the CLA program 0x3EDD14-0x3EE67F), the data past 0x3EE689 and
+  InitFlash, walked as roots since 2026-12-15; the CLA program
+  0x3EDD14-0x3EE67F), the data past 0x3EE689 and
   seven runs whose addresses appear as immediates are set aside. Labelled
   list: `docs/data/orphans_main_1.2.0.json`.
 - **Identification.** `analysis/c28x_libmatch.py` (exact token sequences,
@@ -1314,9 +1315,9 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   |---|---|---|---|
   | USB host stack | 5,189 in 12 runs | usblib usbhostenum (host controller core; one run of 2,213 at 0x3DE2E5), usbhhub (hub driver, 0x3E72CE/0x3E7102), usbmode OTG/dual-mode handlers (0x3E9A0A, 686), host-mode USB interrupt handler 0x3ECE99 (never installed) | high |
   | USB driverlib | 599 in 14 runs | driverlib usb.c calls nothing uses (host address/hub/reset/resume, DMA enable, OTG session request) | high |
-  | TI run-time library | 1,422 in 19 runs | realloc (0x3EA3B6; malloc/free at 0x3EA35B/0x3EA2E9 are live, with the `_lock` pointer at 0x12756), C++ vec_newdel array helpers (0x3E9D49, 0x3E9EA6), lowlev.c device table and rename/unlink (0x3E98B4, table at 0x12958), CIO time()/clock() (0x3EA16F, 0x3EA2BD) | high to medium |
+  | TI run-time library | 1,294 in 18 runs | realloc (0x3EA3B6; malloc/free at 0x3EA35B/0x3EA2E9 are live, with the `_lock` pointer at 0x12756), C++ vec_newdel array helpers (0x3E9D49), lowlev.c device table and rename/unlink (0x3E98B4, table at 0x12958), CIO time()/clock() (0x3EA16F, 0x3EA2BD) | high to medium |
   | Startup | 172 | SysCtrl/PLL/CSM (0x3EB3BF, 0x3EB2A5) | keep |
-  | Moog's own | 5,332 in 327 runs | mostly short dead branches and unused C++ methods; larger: GPIO driver paths (0x3E8D6E, 0x3E8F2E), an ADC setup variant (0x3EAD67), SCI baud selection (0x3E6E4B), setters/getters (0x3EC213, 0x3EC29D), unidentified object code (0x3EA6CF, 0x3EA7A5, 0x3E66CE) | low |
+  | Moog's own | 5,299 in 328 runs | mostly short dead branches and unused C++ methods; larger: GPIO driver paths (0x3E8D6E, 0x3E8F2E), an ADC setup variant (0x3EAD67), SCI baud selection (0x3E6E4B), setters/getters (0x3EC213, 0x3EC29D), unidentified object code (0x3EA6CF, 0x3EA7A5, 0x3E66CE) | low |
 
 - **USB host is dead by construction.** Parts of the host stack are
   reached (the tick and mode code `fn_3dd805`/`fn_3dd816`, `fn_3dedfc` and
@@ -1324,8 +1325,8 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   hub driver and host interrupt handler have no reached caller and no
   stored pointer. The Sub 37 is a USB device only (USB-B), so this is
   usblib linked whole.
-- **Reclaim candidates:** USB host + driverlib + RTS, 7,210 words in 45
-  runs (5,977 in runs of 100 words or more), about 15 times the 475 free
+- **Reclaim candidates:** USB host + driverlib + RTS, 7,082 words in 44
+  runs (5,849 in runs of 100 words or more), about 15 times the 475 free
   after `lfo_fade`. Not counted: Moog's fragments (too small and too
   uncertain to use).
 - **Risks.** (1) The top sectors 0x3F0000-0x3F7FFF (bootloader, not in the
@@ -1333,13 +1334,31 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   for USB host code. (2) 144 computed calls (`LCR *XAR7`) in reached code;
   any table they read is covered by the stored-pointer scan, arithmetic on
   code addresses is not. (3) A wrong label costs nothing as long as the
-  run is unreached; the hardware test checks that.
-- **Next: trap-fill test.** `patches/trapfill/trapfill.json` (written by
-  its `build.py` from the JSON above) overwrites every candidate run with
-  ITRAP0 (0x0000) words, as hooks so the stock contents are checked; added
-  to the everyday build it changes only step 2. If any run is ever
-  executed the illegal-instruction trap fires and the synth hangs or
-  resets. Exercise everything (presets, sequencer, arp, USB MIDI in and
-  out, panel menus, global settings, a firmware-update entry without
-  sending an update) before allocating the space to mods. Do not send a
-  firmware update from the test build.
+  run is unreached; only a hardware test can check that (see below).
+- **Trap-fill test (2026-12-15): left the unit unbootable. Do not repeat
+  it without a tested recovery path.** A test image overwrote every
+  candidate run with ITRAP0 (0x0000). It stopped at the Moog splash: no
+  LEDs, no USB device, no version with CURSOR held at power-on. The
+  power-on bootloader entry described on Moog's forum (Fine Tune and
+  Filter Cutoff at minimum, pitch wheel held up) did not enter the
+  bootloader, and DIN cannot carry an update, so the unit went to Moog
+  support. The test patch has been removed from the repository.
+  - Cause: the walk had not followed the ramfuncs. Code run from RAM calls
+    flash functions by absolute address; the RAM copy of the MIDI-out
+    byte packer (flash 0x3EDC7E, RAM 0x1FD, called from `fn_3ec906` for
+    port type 2, USB) calls `fn_3e9f0f`, which queues a USB-MIDI packet in
+    a 512-entry ring at 0x10BC0 through `fn_3e9edf`. Both sat in a trapped
+    run (0x3E9EA6-0x3E9F25, labelled RTS vec_newdel, wrongly). The main
+    loop's port service (`fn_3e6ae2` -> `fn_3e0f21`) sends queued output,
+    so the trap fires at the first MIDI byte sent to USB, which happens at
+    start-up with or without a cable attached.
+  - Fixed in the analysis: `c28x_reach` walks every ramfunc instruction
+    as a root (the hexscan free map is unchanged); 161 words became
+    reached, 71 of them in the candidate set, and the rest of that run
+    (57 words) is dropped. Candidates now 44 runs, 7,082 words. They are
+    still unverified on hardware.
+  - Before any test that can stop the main firmware from booting: have a
+    recovery that does not depend on it, proven on this unit (a JTAG probe
+    connected and able to program the main flash, or a confirmed working
+    bootloader entry). Recovery of a unit whose main application cannot
+    run is still open question 6 above.
