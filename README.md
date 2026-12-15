@@ -222,7 +222,14 @@ at a CLOCK DIV of 1/16:
 | 3 in 7 (polymeter) | 7 | 3 | 0 | `x.x.x..` |
 
 The pattern restarts when the arp stops or all keys are released (with
-LATCH it keeps going). Swing, gate length and ratchets work as usual. The
+LATCH it keeps going). Swing, gate length and ratchets work as usual.
+Sequences play through the same step routine, so the rhythm applies to
+them too: a stored sequence advances one step per hit and waits on the
+rests, so it is re-phrased rather than thinned out, and a sequence whose
+length shares no factor with the pattern shifts against it each time
+round. Turn the rhythm on before starting the sequence (or from the ARP
+RHY page, or a preset): while a sequence plays or records, ON works as
+stock and the hold does not act. The
 settings and the on/off state are saved with presets (NRPN 429, 431, 432,
 and 414 for on/off); the rhythm is off after INIT. It also changes the panel
 image.

@@ -44,7 +44,8 @@ A short press still does the stock job, on release.
   Machine-style random loop (length: SHFT LEN, 2-32); RND.WALK, a random
   walk. Both step at the bus RATE and follow SYNC. Set SOURCE to F.EG/PGM.
 - **PRESET EDIT 1, ARP RHY / RND:** the Euclidean pattern (STEPS, HITS,
-  ROTATE; for example 8/3 is the tresillo) and a looping RND (RND LOOP
+  ROTATE; for example 8/3 is the tresillo; it also re-phrases a playing
+  sequence, one sequence step per hit) and a looping RND (RND LOOP
   2-16, RND MUTATE 0-15) that replays a random phrase over whatever you
   hold.
 - **PRESET EDIT 2, TIMING:** tempo to 0.1 BPM (editable on the internal
