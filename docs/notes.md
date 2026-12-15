@@ -1290,3 +1290,53 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   into a heavy tick (IER = 0x20 lets it in). Which mod costs most is not
   measured (one-mod-out builds would show it); slew and the PGM sources
   are the likely ones, both float work every tick.
+
+## Unreached code in the main image (sizing pass, 2026-12-14)
+
+- **Method.** `analysis/c28x_space.py` classes every word of the image with
+  `c28x_reach`'s walk (entry point, 32-bit code pointers stored anywhere in
+  flash or the initial RAM image, address immediates in reached code):
+  74,020 reached, 4,106 freed (the hexscan parser), 167 referenced, 18,697
+  orphan. Of the orphans, 12,714 words in 374 runs are code once the copied
+  regions (ramfuncs 0x3EDAD1-0x3EDD12, run from RAM 0x50 and holding
+  InitFlash; the CLA program 0x3EDD14-0x3EE67F), the data past 0x3EE689 and
+  seven runs whose addresses appear as immediates are set aside. Labelled
+  list: `docs/data/orphans_main_1.2.0.json`.
+- **Identification.** `analysis/c28x_libmatch.py` (exact token sequences,
+  linker-filled fields masked) and `analysis/c28x_libfuzzy.py` (5-gram
+  voting) against TI's C2000Ware F2806x usblib.lib, rts2800_fpu32.lib and
+  the device-support and deprecated driverlib sources compiled at -O0 and
+  -O2. Moog used older versions, so few functions match exactly; the
+  fuzzy scores (0.2-0.7) plus the RAM each cluster touches and reading the
+  code give the labels.
+
+  | Group | Words | What | Confidence |
+  |---|---|---|---|
+  | USB host stack | 5,189 in 12 runs | usblib usbhostenum (host controller core; one run of 2,213 at 0x3DE2E5), usbhhub (hub driver, 0x3E72CE/0x3E7102), usbmode OTG/dual-mode handlers (0x3E9A0A, 686), host-mode USB interrupt handler 0x3ECE99 (never installed) | high |
+  | USB driverlib | 599 in 14 runs | driverlib usb.c calls nothing uses (host address/hub/reset/resume, DMA enable, OTG session request) | high |
+  | TI run-time library | 1,422 in 19 runs | realloc (0x3EA3B6; malloc/free at 0x3EA35B/0x3EA2E9 are live, with the `_lock` pointer at 0x12756), C++ vec_newdel array helpers (0x3E9D49, 0x3E9EA6), lowlev.c device table and rename/unlink (0x3E98B4, table at 0x12958), CIO time()/clock() (0x3EA16F, 0x3EA2BD) | high to medium |
+  | Startup | 172 | SysCtrl/PLL/CSM (0x3EB3BF, 0x3EB2A5) | keep |
+  | Moog's own | 5,332 in 327 runs | mostly short dead branches and unused C++ methods; larger: GPIO driver paths (0x3E8D6E, 0x3E8F2E), an ADC setup variant (0x3EAD67), SCI baud selection (0x3E6E4B), setters/getters (0x3EC213, 0x3EC29D), unidentified object code (0x3EA6CF, 0x3EA7A5, 0x3E66CE) | low |
+
+- **USB host is dead by construction.** Parts of the host stack are
+  reached (the tick and mode code `fn_3dd805`/`fn_3dd816`, `fn_3dedfc` and
+  `fn_3e70bd`-`fn_3e70d3` are called from live code) but the host core,
+  hub driver and host interrupt handler have no reached caller and no
+  stored pointer. The Sub 37 is a USB device only (USB-B), so this is
+  usblib linked whole.
+- **Reclaim candidates:** USB host + driverlib + RTS, 7,210 words in 45
+  runs (5,977 in runs of 100 words or more), about 15 times the 475 free
+  after `lfo_fade`. Not counted: Moog's fragments (too small and too
+  uncertain to use).
+- **Risks.** (1) The top sectors 0x3F0000-0x3F7FFF (bootloader, not in the
+  update) are untraced and could call fixed main-image addresses; unlikely
+  for USB host code. (2) 144 computed calls (`LCR *XAR7`) in reached code;
+  any table they read is covered by the stored-pointer scan, arithmetic on
+  code addresses is not. (3) A wrong label costs nothing as long as the
+  run is unreached; the hardware test checks that.
+- **Next: trap-fill test.** A build with every candidate run overwritten by
+  ITRAP0 (0x0000) words; if any is ever executed the illegal-instruction
+  trap fires. Exercise everything (presets, sequencer, arp, USB MIDI in and
+  out, panel menus, global settings, a firmware-update entry without
+  sending an update) before allocating the space to mods. Do not send a
+  firmware update from the test build.

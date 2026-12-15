@@ -142,10 +142,12 @@ screen or a brief readout while turning RATE.
     a shared block in the build).
   - `pgm_sources` (562 words; `pgm_source` 236, `step` 90, `init` 67):
     perhaps 50-100 from a tighter rewrite, no specific change identified.
-- **More reclaimable code:** before space gets tight (under about 500
-  words), use `analysis/c28x_reach.py` to size code reachable only through
-  stock things we can give up: factory/test routines, assert strings (one
-  word per character), unused features.
+- **More reclaimable code:** sized 2026-12-14 (notes.md, "Unreached code
+  in the main image"; `docs/data/orphans_main_1.2.0.json`): the unused USB
+  host stack, driverlib USB calls and run-time library pieces give 7,210
+  words in 45 runs (5,977 in runs of 100 or more; largest 2,213). Before
+  using them: a trap-fill test image on hardware, then a build option that
+  frees them as hexscan does for the parser.
 - **More simultaneous mod destinations.** Feasible without touching the CLA
   program: each bus's modulation signal before the amounts is in shared RAM,
   and the PGM destination is a generic stored + offset path (`fn_3d9695`).

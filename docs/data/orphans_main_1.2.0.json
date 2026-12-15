@@ -1,0 +1,3380 @@
+{
+ "description": "Unreached C28x code in the stock main image (firmware 1.2.0), after the scanf-parser reclaim: orphan runs that no reached code calls, jumps to or holds a pointer to (image and RAM-init data scanned for 32-bit pointers). Excludes the copied ramfuncs (0x3EDAD1-0x3EDD12), the CLA program (0x3EDD14-0x3EE67F), data past 0x3EE689 and runs whose addresses appear as immediates. Labels from analysis/c28x_libfuzzy.py against TI usblib/RTS/driverlib and from reading the code. Produced by analysis/c28x_space.py.",
+ "firmware": "1.2.0",
+ "total_words": 12714,
+ "groups": {
+  "USB host stack": 5189,
+  "USB driverlib (unused calls)": 599,
+  "TI run-time library": 1422,
+  "startup (keep)": 172,
+  "Moog code": 5332
+ },
+ "runs": [
+  {
+   "start": "0x3d8115",
+   "end_exclusive": "0x3d8128",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d813e",
+   "end_exclusive": "0x3d814c",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8166",
+   "end_exclusive": "0x3d816b",
+   "words": 5,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8170",
+   "end_exclusive": "0x3d8171",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8172",
+   "end_exclusive": "0x3d8173",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8174",
+   "end_exclusive": "0x3d817f",
+   "words": 11,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d827a",
+   "end_exclusive": "0x3d8288",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d82fc",
+   "end_exclusive": "0x3d8318",
+   "words": 28,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d832b",
+   "end_exclusive": "0x3d8330",
+   "words": 5,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d835a",
+   "end_exclusive": "0x3d8368",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8377",
+   "end_exclusive": "0x3d8383",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d838b",
+   "end_exclusive": "0x3d838c",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d838d",
+   "end_exclusive": "0x3d838e",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d838f",
+   "end_exclusive": "0x3d839b",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d83a3",
+   "end_exclusive": "0x3d83b3",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d83bf",
+   "end_exclusive": "0x3d83cf",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d83db",
+   "end_exclusive": "0x3d83e7",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d83ef",
+   "end_exclusive": "0x3d8407",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d841b",
+   "end_exclusive": "0x3d8433",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8447",
+   "end_exclusive": "0x3d845f",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8473",
+   "end_exclusive": "0x3d848b",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d849f",
+   "end_exclusive": "0x3d84b7",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8506",
+   "end_exclusive": "0x3d8525",
+   "words": 31,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d853c",
+   "end_exclusive": "0x3d855d",
+   "words": 33,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d85a1",
+   "end_exclusive": "0x3d85b0",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d85bb",
+   "end_exclusive": "0x3d85ca",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d85d5",
+   "end_exclusive": "0x3d85e4",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d85ef",
+   "end_exclusive": "0x3d85fe",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8609",
+   "end_exclusive": "0x3d8618",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8623",
+   "end_exclusive": "0x3d8632",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d863d",
+   "end_exclusive": "0x3d8649",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8651",
+   "end_exclusive": "0x3d8652",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8653",
+   "end_exclusive": "0x3d8654",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8655",
+   "end_exclusive": "0x3d8661",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8669",
+   "end_exclusive": "0x3d8679",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8685",
+   "end_exclusive": "0x3d8695",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d86a1",
+   "end_exclusive": "0x3d86ad",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d86b5",
+   "end_exclusive": "0x3d86cd",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d86e1",
+   "end_exclusive": "0x3d86f9",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d870d",
+   "end_exclusive": "0x3d8725",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8739",
+   "end_exclusive": "0x3d8751",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8765",
+   "end_exclusive": "0x3d877d",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8791",
+   "end_exclusive": "0x3d87b0",
+   "words": 31,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d87c7",
+   "end_exclusive": "0x3d87e8",
+   "words": 33,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8818",
+   "end_exclusive": "0x3d8827",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8832",
+   "end_exclusive": "0x3d8841",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d884c",
+   "end_exclusive": "0x3d885b",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8866",
+   "end_exclusive": "0x3d8875",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8880",
+   "end_exclusive": "0x3d888f",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d889a",
+   "end_exclusive": "0x3d88a9",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8978",
+   "end_exclusive": "0x3d8985",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d89f9",
+   "end_exclusive": "0x3d8a03",
+   "words": 10,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8a46",
+   "end_exclusive": "0x3d8a52",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8a94",
+   "end_exclusive": "0x3d8aa7",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8ad2",
+   "end_exclusive": "0x3d8ae5",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8b06",
+   "end_exclusive": "0x3d8b19",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8b3f",
+   "end_exclusive": "0x3d8b52",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8b68",
+   "end_exclusive": "0x3d8b7a",
+   "words": 18,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8bee",
+   "end_exclusive": "0x3d8bfb",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8c88",
+   "end_exclusive": "0x3d8c95",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8cfd",
+   "end_exclusive": "0x3d8d0a",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8d40",
+   "end_exclusive": "0x3d8d4c",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8d58",
+   "end_exclusive": "0x3d8d66",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8d74",
+   "end_exclusive": "0x3d8d82",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8d90",
+   "end_exclusive": "0x3d8d9d",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8fbb",
+   "end_exclusive": "0x3d8fc7",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8fcf",
+   "end_exclusive": "0x3d8fdc",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d8fe9",
+   "end_exclusive": "0x3d8ff9",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d915a",
+   "end_exclusive": "0x3d9166",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9172",
+   "end_exclusive": "0x3d9180",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d918e",
+   "end_exclusive": "0x3d919c",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d926b",
+   "end_exclusive": "0x3d9277",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d927f",
+   "end_exclusive": "0x3d928c",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9299",
+   "end_exclusive": "0x3d92a9",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9355",
+   "end_exclusive": "0x3d9368",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9399",
+   "end_exclusive": "0x3d93a6",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9489",
+   "end_exclusive": "0x3d9491",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9499",
+   "end_exclusive": "0x3d94a1",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d94a9",
+   "end_exclusive": "0x3d94bd",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d94d1",
+   "end_exclusive": "0x3d94e8",
+   "words": 23,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d94fc",
+   "end_exclusive": "0x3d9504",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d950c",
+   "end_exclusive": "0x3d9520",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9534",
+   "end_exclusive": "0x3d9540",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d954c",
+   "end_exclusive": "0x3d9560",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9574",
+   "end_exclusive": "0x3d9586",
+   "words": 18,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9595",
+   "end_exclusive": "0x3d95a9",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d95bd",
+   "end_exclusive": "0x3d95c5",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d96d7",
+   "end_exclusive": "0x3d96df",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d96eb",
+   "end_exclusive": "0x3d971c",
+   "words": 49,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9940",
+   "end_exclusive": "0x3d994c",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d999a",
+   "end_exclusive": "0x3d99a5",
+   "words": 11,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3d9c34",
+   "end_exclusive": "0x3d9c42",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3da0fe",
+   "end_exclusive": "0x3da10b",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3da909",
+   "end_exclusive": "0x3da920",
+   "words": 23,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3da9c9",
+   "end_exclusive": "0x3da9d5",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dacc4",
+   "end_exclusive": "0x3dacd0",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dad3c",
+   "end_exclusive": "0x3dad4f",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dae07",
+   "end_exclusive": "0x3dae1b",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3db039",
+   "end_exclusive": "0x3db053",
+   "words": 26,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3db0b9",
+   "end_exclusive": "0x3db113",
+   "words": 90,
+   "group": "Moog code",
+   "identity": "Moog: table of 0x1CAC-0x23D4 offsets (presets?)",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3db39b",
+   "end_exclusive": "0x3db3b9",
+   "words": 30,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3db839",
+   "end_exclusive": "0x3db853",
+   "words": 26,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3db8cf",
+   "end_exclusive": "0x3db8e7",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dbd86",
+   "end_exclusive": "0x3dbda2",
+   "words": 28,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dc673",
+   "end_exclusive": "0x3dc67c",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dd38f",
+   "end_exclusive": "0x3dd3b3",
+   "words": 36,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dd7bb",
+   "end_exclusive": "0x3dd7e2",
+   "words": 39,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dd7e9",
+   "end_exclusive": "0x3dd7f1",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dd85d",
+   "end_exclusive": "0x3dd953",
+   "words": 246,
+   "group": "USB host stack",
+   "identity": "usblib usbhostenum",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ddcc7",
+   "end_exclusive": "0x3dddcd",
+   "words": 262,
+   "group": "USB host stack",
+   "identity": "usblib usbhostenum",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3dde6f",
+   "end_exclusive": "0x3dde98",
+   "words": 41,
+   "group": "USB host stack",
+   "identity": "usblib usbhostenum",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ddeb6",
+   "end_exclusive": "0x3ddfc9",
+   "words": 275,
+   "group": "USB host stack",
+   "identity": "usblib usbhostenum",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3de0b1",
+   "end_exclusive": "0x3de2c4",
+   "words": 531,
+   "group": "USB host stack",
+   "identity": "usblib usbhostenum: host USB0 access",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3de2e5",
+   "end_exclusive": "0x3deb8a",
+   "words": 2213,
+   "group": "USB host stack",
+   "identity": "usblib usbhostenum: host controller core (USBHCD*)",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3dec1a",
+   "end_exclusive": "0x3dec72",
+   "words": 88,
+   "group": "USB host stack",
+   "identity": "usblib host (follows usbhostenum)",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ded5d",
+   "end_exclusive": "0x3dedfc",
+   "words": 159,
+   "group": "USB host stack",
+   "identity": "usblib host (follows usbhostenum)",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3dee74",
+   "end_exclusive": "0x3dee89",
+   "words": 21,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3def82",
+   "end_exclusive": "0x3def87",
+   "words": 5,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3def9d",
+   "end_exclusive": "0x3defa3",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3df037",
+   "end_exclusive": "0x3df041",
+   "words": 10,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3df353",
+   "end_exclusive": "0x3df382",
+   "words": 47,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3df6d4",
+   "end_exclusive": "0x3df6db",
+   "words": 7,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3df6f9",
+   "end_exclusive": "0x3df703",
+   "words": 10,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3df7ba",
+   "end_exclusive": "0x3df7c3",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dfec5",
+   "end_exclusive": "0x3dfec6",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3dff25",
+   "end_exclusive": "0x3dff2c",
+   "words": 7,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e00f3",
+   "end_exclusive": "0x3e00f6",
+   "words": 3,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e0110",
+   "end_exclusive": "0x3e012e",
+   "words": 30,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e0329",
+   "end_exclusive": "0x3e034a",
+   "words": 33,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e038f",
+   "end_exclusive": "0x3e03a0",
+   "words": 17,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e0455",
+   "end_exclusive": "0x3e046a",
+   "words": 21,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e11bc",
+   "end_exclusive": "0x3e11e4",
+   "words": 40,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e1ed4",
+   "end_exclusive": "0x3e1edb",
+   "words": 7,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e23b0",
+   "end_exclusive": "0x3e23c4",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e2859",
+   "end_exclusive": "0x3e2876",
+   "words": 29,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e299b",
+   "end_exclusive": "0x3e29a1",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e31aa",
+   "end_exclusive": "0x3e31ab",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e3262",
+   "end_exclusive": "0x3e3289",
+   "words": 39,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e3299",
+   "end_exclusive": "0x3e32bb",
+   "words": 34,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e39ab",
+   "end_exclusive": "0x3e39c6",
+   "words": 27,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e39cc",
+   "end_exclusive": "0x3e39dc",
+   "words": 16,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3a88",
+   "end_exclusive": "0x3e3ac2",
+   "words": 58,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3af0",
+   "end_exclusive": "0x3e3b42",
+   "words": 82,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3b8a",
+   "end_exclusive": "0x3e3bbc",
+   "words": 50,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3be5",
+   "end_exclusive": "0x3e3bfc",
+   "words": 23,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3c24",
+   "end_exclusive": "0x3e3c59",
+   "words": 53,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3d1f",
+   "end_exclusive": "0x3e3d3a",
+   "words": 27,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3dc0",
+   "end_exclusive": "0x3e3e1c",
+   "words": 92,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3e34",
+   "end_exclusive": "0x3e3e5a",
+   "words": 38,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3f00",
+   "end_exclusive": "0x3e3f18",
+   "words": 24,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e3f32",
+   "end_exclusive": "0x3e3f54",
+   "words": 34,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e406c",
+   "end_exclusive": "0x3e40b2",
+   "words": 70,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e40c3",
+   "end_exclusive": "0x3e40c8",
+   "words": 5,
+   "group": "USB driverlib (unused calls)",
+   "identity": "driverlib usb.c host/OTG/DMA calls",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e4789",
+   "end_exclusive": "0x3e4798",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e480e",
+   "end_exclusive": "0x3e482e",
+   "words": 32,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e4af4",
+   "end_exclusive": "0x3e4b1a",
+   "words": 38,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e4d3f",
+   "end_exclusive": "0x3e4d4d",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e4d58",
+   "end_exclusive": "0x3e4d66",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e537a",
+   "end_exclusive": "0x3e53b2",
+   "words": 56,
+   "group": "Moog code",
+   "identity": "Moog init: GPIO + PIE setup, unused",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e58a7",
+   "end_exclusive": "0x3e58b0",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5947",
+   "end_exclusive": "0x3e5965",
+   "words": 30,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5984",
+   "end_exclusive": "0x3e599d",
+   "words": 25,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5a01",
+   "end_exclusive": "0x3e5a31",
+   "words": 48,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5b0e",
+   "end_exclusive": "0x3e5b14",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5c40",
+   "end_exclusive": "0x3e5c43",
+   "words": 3,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5c7d",
+   "end_exclusive": "0x3e5c83",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5dfc",
+   "end_exclusive": "0x3e5e05",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5e7f",
+   "end_exclusive": "0x3e5e8b",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5f25",
+   "end_exclusive": "0x3e5f36",
+   "words": 17,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5f39",
+   "end_exclusive": "0x3e5f50",
+   "words": 23,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5f86",
+   "end_exclusive": "0x3e5f9e",
+   "words": 24,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e5fa7",
+   "end_exclusive": "0x3e5fb9",
+   "words": 18,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e624d",
+   "end_exclusive": "0x3e6292",
+   "words": 69,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e633b",
+   "end_exclusive": "0x3e6378",
+   "words": 61,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e637d",
+   "end_exclusive": "0x3e6389",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e644b",
+   "end_exclusive": "0x3e6471",
+   "words": 38,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e649f",
+   "end_exclusive": "0x3e64b4",
+   "words": 21,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6548",
+   "end_exclusive": "0x3e654a",
+   "words": 2,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6662",
+   "end_exclusive": "0x3e6676",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e66ce",
+   "end_exclusive": "0x3e674d",
+   "words": 127,
+   "group": "Moog code",
+   "identity": "Moog: same family",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6878",
+   "end_exclusive": "0x3e687a",
+   "words": 2,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e68c4",
+   "end_exclusive": "0x3e68cf",
+   "words": 11,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e68df",
+   "end_exclusive": "0x3e68ea",
+   "words": 11,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6a78",
+   "end_exclusive": "0x3e6a7a",
+   "words": 2,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6bfa",
+   "end_exclusive": "0x3e6bfe",
+   "words": 4,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6d9e",
+   "end_exclusive": "0x3e6db5",
+   "words": 23,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6dd8",
+   "end_exclusive": "0x3e6e0c",
+   "words": 52,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e6e4b",
+   "end_exclusive": "0x3e6e95",
+   "words": 74,
+   "group": "Moog code",
+   "identity": "Moog SCI baud selection (31250/4800/115200/230400...)",
+   "confidence": "medium",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7102",
+   "end_exclusive": "0x3e7161",
+   "words": 95,
+   "group": "USB host stack",
+   "identity": "usblib usbhhub",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e72ce",
+   "end_exclusive": "0x3e74bf",
+   "words": 497,
+   "group": "USB host stack",
+   "identity": "usblib usbhhub: hub class driver",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e763b",
+   "end_exclusive": "0x3e764f",
+   "words": 20,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e76a1",
+   "end_exclusive": "0x3e76a9",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e77f7",
+   "end_exclusive": "0x3e780d",
+   "words": 22,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e789e",
+   "end_exclusive": "0x3e78a4",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7c7b",
+   "end_exclusive": "0x3e7c7f",
+   "words": 4,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7d72",
+   "end_exclusive": "0x3e7db6",
+   "words": 68,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7e10",
+   "end_exclusive": "0x3e7e13",
+   "words": 3,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7f75",
+   "end_exclusive": "0x3e7f82",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7fc5",
+   "end_exclusive": "0x3e7fe7",
+   "words": 34,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7ff0",
+   "end_exclusive": "0x3e7ff1",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e7ffa",
+   "end_exclusive": "0x3e7ffb",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8004",
+   "end_exclusive": "0x3e8005",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e800e",
+   "end_exclusive": "0x3e800f",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8018",
+   "end_exclusive": "0x3e8019",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8022",
+   "end_exclusive": "0x3e8023",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e802c",
+   "end_exclusive": "0x3e802d",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8036",
+   "end_exclusive": "0x3e8037",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8040",
+   "end_exclusive": "0x3e8041",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e804a",
+   "end_exclusive": "0x3e804b",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8054",
+   "end_exclusive": "0x3e8055",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e805e",
+   "end_exclusive": "0x3e805f",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8068",
+   "end_exclusive": "0x3e8069",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8072",
+   "end_exclusive": "0x3e8073",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e807c",
+   "end_exclusive": "0x3e807d",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8086",
+   "end_exclusive": "0x3e8087",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8090",
+   "end_exclusive": "0x3e8091",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e809a",
+   "end_exclusive": "0x3e809b",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80b8",
+   "end_exclusive": "0x3e80b9",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80c2",
+   "end_exclusive": "0x3e80c3",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80cc",
+   "end_exclusive": "0x3e80cd",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80d6",
+   "end_exclusive": "0x3e80d7",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80e0",
+   "end_exclusive": "0x3e80e1",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80ea",
+   "end_exclusive": "0x3e80eb",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80f4",
+   "end_exclusive": "0x3e80f5",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e80fe",
+   "end_exclusive": "0x3e80ff",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8108",
+   "end_exclusive": "0x3e8109",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8112",
+   "end_exclusive": "0x3e8113",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e811c",
+   "end_exclusive": "0x3e811d",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8126",
+   "end_exclusive": "0x3e8127",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8130",
+   "end_exclusive": "0x3e8131",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e813a",
+   "end_exclusive": "0x3e813b",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8144",
+   "end_exclusive": "0x3e8145",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e814e",
+   "end_exclusive": "0x3e814f",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8158",
+   "end_exclusive": "0x3e8159",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8162",
+   "end_exclusive": "0x3e8163",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e816c",
+   "end_exclusive": "0x3e816d",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8176",
+   "end_exclusive": "0x3e8177",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8180",
+   "end_exclusive": "0x3e8181",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e818a",
+   "end_exclusive": "0x3e818b",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8194",
+   "end_exclusive": "0x3e8195",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e819e",
+   "end_exclusive": "0x3e819f",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81a8",
+   "end_exclusive": "0x3e81a9",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81b2",
+   "end_exclusive": "0x3e81b3",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81bc",
+   "end_exclusive": "0x3e81bd",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81c6",
+   "end_exclusive": "0x3e81c7",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81d0",
+   "end_exclusive": "0x3e81d1",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81da",
+   "end_exclusive": "0x3e81db",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81e4",
+   "end_exclusive": "0x3e81e5",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81ee",
+   "end_exclusive": "0x3e81ef",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e81f8",
+   "end_exclusive": "0x3e81f9",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8202",
+   "end_exclusive": "0x3e8203",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e820c",
+   "end_exclusive": "0x3e820d",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8216",
+   "end_exclusive": "0x3e8217",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8220",
+   "end_exclusive": "0x3e8221",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e822a",
+   "end_exclusive": "0x3e822b",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8234",
+   "end_exclusive": "0x3e8235",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e823e",
+   "end_exclusive": "0x3e823f",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8248",
+   "end_exclusive": "0x3e8249",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8252",
+   "end_exclusive": "0x3e8260",
+   "words": 14,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8269",
+   "end_exclusive": "0x3e826a",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8273",
+   "end_exclusive": "0x3e8274",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e827d",
+   "end_exclusive": "0x3e827e",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8287",
+   "end_exclusive": "0x3e8288",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8291",
+   "end_exclusive": "0x3e8292",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e829b",
+   "end_exclusive": "0x3e829c",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82a5",
+   "end_exclusive": "0x3e82a6",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82af",
+   "end_exclusive": "0x3e82b0",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82b9",
+   "end_exclusive": "0x3e82ba",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82c3",
+   "end_exclusive": "0x3e82c4",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82cd",
+   "end_exclusive": "0x3e82ce",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82d7",
+   "end_exclusive": "0x3e82d8",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82e1",
+   "end_exclusive": "0x3e82e2",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82eb",
+   "end_exclusive": "0x3e82ec",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82f5",
+   "end_exclusive": "0x3e82f6",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e82ff",
+   "end_exclusive": "0x3e8300",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8309",
+   "end_exclusive": "0x3e830a",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8313",
+   "end_exclusive": "0x3e8314",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e831d",
+   "end_exclusive": "0x3e831e",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8327",
+   "end_exclusive": "0x3e8328",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8331",
+   "end_exclusive": "0x3e8332",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e833b",
+   "end_exclusive": "0x3e833c",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8345",
+   "end_exclusive": "0x3e8346",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e834f",
+   "end_exclusive": "0x3e8350",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8359",
+   "end_exclusive": "0x3e835a",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8363",
+   "end_exclusive": "0x3e8364",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e836d",
+   "end_exclusive": "0x3e836e",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8377",
+   "end_exclusive": "0x3e8378",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8381",
+   "end_exclusive": "0x3e8382",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e83bd",
+   "end_exclusive": "0x3e83d2",
+   "words": 21,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e85a8",
+   "end_exclusive": "0x3e85c3",
+   "words": 27,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e85e0",
+   "end_exclusive": "0x3e85e9",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8a83",
+   "end_exclusive": "0x3e8a93",
+   "words": 16,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8ae2",
+   "end_exclusive": "0x3e8ae5",
+   "words": 3,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8d3c",
+   "end_exclusive": "0x3e8d46",
+   "words": 10,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8d6e",
+   "end_exclusive": "0x3e8ddb",
+   "words": 109,
+   "group": "Moog code",
+   "identity": "Moog GPIO driver",
+   "confidence": "medium",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e8f2e",
+   "end_exclusive": "0x3e8f9f",
+   "words": 113,
+   "group": "Moog code",
+   "identity": "Moog GPIO driver, unused paths",
+   "confidence": "medium",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e9331",
+   "end_exclusive": "0x3e935e",
+   "words": 45,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e9568",
+   "end_exclusive": "0x3e9596",
+   "words": 46,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e9599",
+   "end_exclusive": "0x3e95a5",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e95bf",
+   "end_exclusive": "0x3e95d0",
+   "words": 17,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3e9736",
+   "end_exclusive": "0x3e9784",
+   "words": 78,
+   "group": "TI run-time library",
+   "identity": "RTS lowlev.c",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e97cc",
+   "end_exclusive": "0x3e97d7",
+   "words": 11,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e98b4",
+   "end_exclusive": "0x3e99a5",
+   "words": 241,
+   "group": "TI run-time library",
+   "identity": "RTS lowlev.c: device lookup / rename / unlink",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e99d4",
+   "end_exclusive": "0x3e99d7",
+   "words": 3,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e9a0a",
+   "end_exclusive": "0x3e9cb8",
+   "words": 686,
+   "group": "USB host stack",
+   "identity": "usblib usbmode: OTG / dual-mode handlers",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e9d49",
+   "end_exclusive": "0x3e9e8b",
+   "words": 322,
+   "group": "TI run-time library",
+   "identity": "RTS C++ vec_newdel (array new/delete helpers)",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e9ea6",
+   "end_exclusive": "0x3e9f26",
+   "words": 128,
+   "group": "TI run-time library",
+   "identity": "RTS C++ vec_newdel",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3e9f5a",
+   "end_exclusive": "0x3e9f5c",
+   "words": 2,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea035",
+   "end_exclusive": "0x3ea037",
+   "words": 2,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea059",
+   "end_exclusive": "0x3ea05d",
+   "words": 4,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea05f",
+   "end_exclusive": "0x3ea065",
+   "words": 6,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea0ad",
+   "end_exclusive": "0x3ea0b2",
+   "words": 5,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea0cd",
+   "end_exclusive": "0x3ea0d1",
+   "words": 4,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea16f",
+   "end_exclusive": "0x3ea19b",
+   "words": 44,
+   "group": "TI run-time library",
+   "identity": "RTS CIO: host time() (cmd 0xF8)",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea2bd",
+   "end_exclusive": "0x3ea2e9",
+   "words": 44,
+   "group": "TI run-time library",
+   "identity": "RTS CIO: host clock() (cmd 0xF9)",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea3b6",
+   "end_exclusive": "0x3ea4dc",
+   "words": 294,
+   "group": "TI run-time library",
+   "identity": "RTS memory.c: realloc",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ea6cf",
+   "end_exclusive": "0x3ea77b",
+   "words": 172,
+   "group": "Moog code",
+   "identity": "Moog: 3 x 0x36-word blocks at +0x128/+0x15E/+0x194",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ea783",
+   "end_exclusive": "0x3ea799",
+   "words": 22,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ea7a5",
+   "end_exclusive": "0x3ea874",
+   "words": 207,
+   "group": "Moog code",
+   "identity": "Moog: same object as 0x3EA6CF",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ea890",
+   "end_exclusive": "0x3ea8a9",
+   "words": 25,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ea99a",
+   "end_exclusive": "0x3ea9ad",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eaa36",
+   "end_exclusive": "0x3eaa37",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eaa59",
+   "end_exclusive": "0x3eaa62",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eac02",
+   "end_exclusive": "0x3eac1e",
+   "words": 28,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ead67",
+   "end_exclusive": "0x3eadc8",
+   "words": 97,
+   "group": "Moog code",
+   "identity": "Moog ADC setup, unused variant",
+   "confidence": "medium",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eaf93",
+   "end_exclusive": "0x3eafb3",
+   "words": 32,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eafda",
+   "end_exclusive": "0x3eaff3",
+   "words": 25,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb2a5",
+   "end_exclusive": "0x3eb2de",
+   "words": 57,
+   "group": "startup (keep)",
+   "identity": "startup: SysCtrl / flash setup (calls RAM 0x28E)",
+   "confidence": "high",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb3bf",
+   "end_exclusive": "0x3eb432",
+   "words": 115,
+   "group": "startup (keep)",
+   "identity": "startup: PLL / CSM / DevEmu (InitPll2, CsmUnlock)",
+   "confidence": "high",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb494",
+   "end_exclusive": "0x3eb4f2",
+   "words": 94,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb4f9",
+   "end_exclusive": "0x3eb508",
+   "words": 15,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb512",
+   "end_exclusive": "0x3eb51d",
+   "words": 11,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb58c",
+   "end_exclusive": "0x3eb5b2",
+   "words": 38,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eb9a6",
+   "end_exclusive": "0x3eb9e0",
+   "words": 58,
+   "group": "TI run-time library",
+   "identity": "RTS helper (FFC to 0x3ED973)",
+   "confidence": "low",
+   "reclaim": true
+  },
+  {
+   "start": "0x3eb9e5",
+   "end_exclusive": "0x3eb9e9",
+   "words": 4,
+   "group": "TI run-time library",
+   "identity": "TI RTS",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3eba14",
+   "end_exclusive": "0x3eba45",
+   "words": 49,
+   "group": "TI run-time library",
+   "identity": "RTS helper",
+   "confidence": "low",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ebaa8",
+   "end_exclusive": "0x3ebaae",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ebc4b",
+   "end_exclusive": "0x3ebc71",
+   "words": 38,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec089",
+   "end_exclusive": "0x3ec104",
+   "words": 123,
+   "group": "TI run-time library",
+   "identity": "RTS stdio (locks, calls lowlev)",
+   "confidence": "medium",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ec209",
+   "end_exclusive": "0x3ec20d",
+   "words": 4,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec213",
+   "end_exclusive": "0x3ec277",
+   "words": 100,
+   "group": "Moog code",
+   "identity": "Moog C++ setters (store + notify fn_3ec1a5)",
+   "confidence": "medium",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec29d",
+   "end_exclusive": "0x3ec2e5",
+   "words": 72,
+   "group": "Moog code",
+   "identity": "Moog C++ getters",
+   "confidence": "medium",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec6eb",
+   "end_exclusive": "0x3ec6f5",
+   "words": 10,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec74b",
+   "end_exclusive": "0x3ec74d",
+   "words": 2,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec7a0",
+   "end_exclusive": "0x3ec7c8",
+   "words": 40,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec937",
+   "end_exclusive": "0x3ec949",
+   "words": 18,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec95a",
+   "end_exclusive": "0x3ec96d",
+   "words": 19,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ec9a9",
+   "end_exclusive": "0x3ec9ab",
+   "words": 2,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ecadb",
+   "end_exclusive": "0x3ecadf",
+   "words": 4,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ecb3c",
+   "end_exclusive": "0x3ecb48",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ecc88",
+   "end_exclusive": "0x3ecc93",
+   "words": 11,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ecd21",
+   "end_exclusive": "0x3ecd33",
+   "words": 18,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ecde7",
+   "end_exclusive": "0x3ecde9",
+   "words": 2,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ece64",
+   "end_exclusive": "0x3ece69",
+   "words": 5,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ece99",
+   "end_exclusive": "0x3ecef9",
+   "words": 96,
+   "group": "USB host stack",
+   "identity": "USB host-mode interrupt handler (never installed)",
+   "confidence": "high",
+   "reclaim": true
+  },
+  {
+   "start": "0x3ed256",
+   "end_exclusive": "0x3ed257",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed39b",
+   "end_exclusive": "0x3ed3c8",
+   "words": 45,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed548",
+   "end_exclusive": "0x3ed58b",
+   "words": 67,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed718",
+   "end_exclusive": "0x3ed71e",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed724",
+   "end_exclusive": "0x3ed730",
+   "words": 12,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed7e8",
+   "end_exclusive": "0x3ed803",
+   "words": 27,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed822",
+   "end_exclusive": "0x3ed82b",
+   "words": 9,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed8d0",
+   "end_exclusive": "0x3ed8e2",
+   "words": 18,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed925",
+   "end_exclusive": "0x3ed940",
+   "words": 27,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed97f",
+   "end_exclusive": "0x3ed98c",
+   "words": 13,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed9a2",
+   "end_exclusive": "0x3ed9b8",
+   "words": 22,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed9e1",
+   "end_exclusive": "0x3ed9e2",
+   "words": 1,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3ed9ef",
+   "end_exclusive": "0x3ed9f4",
+   "words": 5,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eda72",
+   "end_exclusive": "0x3eda77",
+   "words": 5,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3eda91",
+   "end_exclusive": "0x3eda99",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3edaac",
+   "end_exclusive": "0x3edab4",
+   "words": 8,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3edabb",
+   "end_exclusive": "0x3edac1",
+   "words": 6,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3edac5",
+   "end_exclusive": "0x3edac8",
+   "words": 3,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  },
+  {
+   "start": "0x3edacb",
+   "end_exclusive": "0x3edace",
+   "words": 3,
+   "group": "Moog code",
+   "identity": "Moog: dead branch or unused method",
+   "confidence": "low",
+   "reclaim": false
+  }
+ ]
+}
