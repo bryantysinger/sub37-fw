@@ -164,6 +164,13 @@ screen or a brief readout while turning RATE.
   same for every slope and follows ladder theory (14 dB at the singing
   point); full DRIVE adds 13.9 dB and offsets the loss up to that point.
   docs/resonance.md.
+- **Control-tick load (2026-12-14):** no overload. Worst tick under
+  `measure.stress`: 49.5 us stock (66% of the 75 us tick), 60.9 us with all
+  mods (81%); typical worst per second 35-37 vs 40-50 us; average ~1%.
+  The mods cost ~5-13 us in the busiest ticks. **New tick-rate code must be
+  costed with the `--load` build first**; 81% at the worst moment leaves
+  little for more. Levers if needed: slew and the fade onto the CLA,
+  cheaper float paths. notes.md, "Control-tick load".
 
 ## Tests still open
 
@@ -171,9 +178,3 @@ screen or a brief readout while turning RATE.
   show or overwrite values it does not know?).
 - Panel recovery: re-sending stock steps 3 and 4 after a broken panel image.
 - `lfo_slew` with the synth following external MIDI clock.
-- Control-tick load: how much of the 75 us tick (6,750 cycles at 90 MHz)
-  the firmware uses, stock and with the mods. Diagnostic built 2026-12-14
-  (`info` `build.py --load`, below in notes.md "Control-tick load"); to run
-  on hardware, a baseline build (hexscan + info) against the full set,
-  under `measure.stress`. Our mods' estimated worst case was ~500 cycles
-  (~7%) before `lfo_fade`.

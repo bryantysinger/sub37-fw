@@ -1269,3 +1269,24 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   rows. Not counted: the timer-list walk and the restores (stock). The
   measurement itself adds a few dozen cycles to every sample, equally in
   both builds. State at 0x13F88-0x13F9B.
+- **Results on hardware (2026-12-14).** INIT preset; after each flash a full
+  power cycle (the state survives a reflash or reset, so the first MAX
+  reading was left over from the earlier, wrong build). Stress =
+  `python -m sub37fw.measure.stress --seconds 60`, no knobs touched.
+
+  | Build | | LOAD PCT | PEAK US (typical) | MAX US |
+  |---|---|---|---|---|
+  | base (hexscan + info --load) | idle | 1.1 | 12.5 | 15.7 |
+  | base | stress | ~1.3 | 35-37 | 49.5 (one spike) |
+  | all mods + info --load | idle | 1.1 | 12.5 | 31.0 |
+  | all mods | stress | (not noted) | 40-50 | 60.9 |
+
+  The average is tiny: most ticks do little and the heavy work falls on
+  some ticks. The mods add ~5-13 us (450-1,200 cycles) to the busy ticks,
+  at or above the earlier estimate of 500-600 cycles, and nothing at idle
+  beyond a one-off MAX (likely start-up work). Worst case 81% of the tick:
+  no late ticks, but little room for more tick-rate code. The rare spikes
+  above the typical peak are probably the panel link's interrupt nesting
+  into a heavy tick (IER = 0x20 lets it in). Which mod costs most is not
+  measured (one-mod-out builds would show it); slew and the PGM sources
+  are the likely ones, both float work every tick.
