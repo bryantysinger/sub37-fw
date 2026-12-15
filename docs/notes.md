@@ -1334,9 +1334,12 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
   any table they read is covered by the stored-pointer scan, arithmetic on
   code addresses is not. (3) A wrong label costs nothing as long as the
   run is unreached; the hardware test checks that.
-- **Next: trap-fill test.** A build with every candidate run overwritten by
-  ITRAP0 (0x0000) words; if any is ever executed the illegal-instruction
-  trap fires. Exercise everything (presets, sequencer, arp, USB MIDI in and
+- **Next: trap-fill test.** `patches/trapfill/trapfill.json` (written by
+  its `build.py` from the JSON above) overwrites every candidate run with
+  ITRAP0 (0x0000) words, as hooks so the stock contents are checked; added
+  to the everyday build it changes only step 2. If any run is ever
+  executed the illegal-instruction trap fires and the synth hangs or
+  resets. Exercise everything (presets, sequencer, arp, USB MIDI in and
   out, panel menus, global settings, a firmware-update entry without
   sending an update) before allocating the space to mods. Do not send a
   firmware update from the test build.
