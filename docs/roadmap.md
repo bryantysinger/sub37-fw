@@ -171,7 +171,9 @@ screen or a brief readout while turning RATE.
   show or overwrite values it does not know?).
 - Panel recovery: re-sending stock steps 3 and 4 after a broken panel image.
 - `lfo_slew` with the synth following external MIDI clock.
-- Control-tick load (on hold): how much of the 75 us tick (6,750 cycles at
-  90 MHz) the stock firmware uses. Method: read CPU timer 1 (90 MHz) at the
-  tick interrupt's entry and exit, push the worst case per quarter second
-  to a probe row. Our mods' estimated worst case is ~500 cycles (~7%).
+- Control-tick load: how much of the 75 us tick (6,750 cycles at 90 MHz)
+  the firmware uses, stock and with the mods. Diagnostic built 2026-12-14
+  (`info` `build.py --load`, below in notes.md "Control-tick load"); to run
+  on hardware, a baseline build (hexscan + info) against the full set,
+  under `measure.stress`. Our mods' estimated worst case was ~500 cycles
+  (~7%) before `lfo_fade`.

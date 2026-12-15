@@ -533,6 +533,10 @@ pip install -e '.[measure]'
 On Python 3.14, `python-rtmidi` may need building without JACK:
 `pip install python-rtmidi --config-settings=setup-args="-Djack=false"`.
 
+- `python -m sub37fw.measure.stress --seconds 60`: MIDI only, no audio. A
+  fixed worst case for the control-tick load diagnostic (`info`'s `--load`
+  build): every mod's tick code busy, MIDI clock, a re-pressed chord and a
+  stream of parameter changes; read the TIMING page during and after.
 - `python -m sub37fw.measure.sweep --osc 1 --out runs/osc1`: steps WAVE
   through its range and finds triangle, saw, square and the pulse widths from
   the harmonics (`--fine nrpn` for 14-bit resolution).

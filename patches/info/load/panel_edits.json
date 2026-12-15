@@ -1,0 +1,430 @@
+{
+  "name": "info",
+  "base_version": "1.2.0",
+  "code": [
+    {
+      "label": "float frame: raw bits (bl fn_94a8 -> bl fn_904e)",
+      "addr": "0x614e",
+      "old": "03f0abf9",
+      "new": "02f07eff"
+    },
+    {
+      "label": "float frame: no u32 -> f32 conversion (vcvt.f32.u32 s0, s0 -> nop.w)",
+      "addr": "0x615a",
+      "old": "b8ee400a",
+      "new": "aff30080"
+    }
+  ],
+  "routines": [
+    {
+      "label": "encoder on _f rows: 0..16383 (was 0..127)",
+      "bytes": "f76897f901701e4628461946000000007f22662f08bf43f6ff7200000000",
+      "relocs": [
+        {
+          "at": 12,
+          "kind": "bl",
+          "target": "0x986c"
+        },
+        {
+          "at": 26,
+          "kind": "bw",
+          "target": "0x3bac"
+        }
+      ],
+      "entry": {
+        "addr": "0x3ae0",
+        "old": "1e462846"
+      }
+    },
+    {
+      "label": "_f rows: division names for negative values, 4 significant digits on 7-wide rows",
+      "bytes": "2146504600000000b5ee400af1ee10fa1ddb7068c078372801d000000000fceec00a10ee900a16a70a2828bf0637642828bf063710ee100a000000003a468de8030028460ea90000000000000000b1ee400abceec00a10ee103a013b162b88bf162384b0cdf800803068029009a0039002aa294618460000000004b00000000025372e33660025372e32660025372e31660000005f2a202020202020347c2020202020322e7c202020202020327c2020202020312e7c202020202020317c202020312f322e7c202020202031547c20202020312f327c2020312f34542e7c202020312f32547c20202020312f347c202020312f382e7c202020312f34547c20202020312f387c2020312f31362e7c202020312f38547c202020312f31367c2020312f3136547c202020312f33327c2020312f3332547c2020312f3634547c202020202020387c2020202020342e00",
+      "relocs": [
+        {
+          "at": 4,
+          "kind": "bl",
+          "target": "0x8af6"
+        },
+        {
+          "at": 26,
+          "kind": "bw",
+          "target": "0x257c"
+        },
+        {
+          "at": 56,
+          "kind": "bl",
+          "target": "0x8850"
+        },
+        {
+          "at": 70,
+          "kind": "bl",
+          "target": "0x7bb6"
+        },
+        {
+          "at": 74,
+          "kind": "bw",
+          "target": "0x29c0"
+        },
+        {
+          "at": 118,
+          "kind": "bl",
+          "target": "0x6ffa"
+        },
+        {
+          "at": 124,
+          "kind": "bw",
+          "target": "0x29c0"
+        }
+      ],
+      "entry": {
+        "addr": "0x2574",
+        "old": "21465046"
+      }
+    },
+    {
+      "label": "hold MIDI: switch the info home screen",
+      "bytes": "802e01d100000000202e01d00000000008a31968d4f89c20606f10b98a4208bf0021c4f89c1000206067e66b46f020060000000000000000",
+      "relocs": [
+        {
+          "at": 4,
+          "kind": "bw",
+          "target": "0x1356"
+        },
+        {
+          "at": 12,
+          "kind": "bw",
+          "target": "0x1526"
+        },
+        {
+          "at": 48,
+          "kind": "bw",
+          "target": "0x15b0"
+        },
+        {
+          "at": 52,
+          "kind": "word",
+          "target": "0x4f464e49"
+        }
+      ],
+      "entry": {
+        "addr": "0x1350",
+        "old": "802e40f0"
+      }
+    },
+    {
+      "label": "MIDI menu on release (was on press)",
+      "bytes": "18f0200f01d00000000000000000",
+      "relocs": [
+        {
+          "at": 6,
+          "kind": "bw",
+          "target": "0x16ca"
+        },
+        {
+          "at": 10,
+          "kind": "bw",
+          "target": "0x1542"
+        }
+      ],
+      "entry": {
+        "addr": "0x153c",
+        "old": "a80980f0"
+      }
+    },
+    {
+      "label": "home screen: the info pages when switched on",
+      "bytes": "5df8240007a3d5f89c2019688a4206d1002c08bf586802d0022c98bf9868000000000000000000000000000000000000",
+      "relocs": [
+        {
+          "at": 30,
+          "kind": "bw",
+          "target": "0x713c"
+        },
+        {
+          "at": 36,
+          "kind": "word",
+          "target": "0x4f464e49"
+        },
+        {
+          "at": 40,
+          "kind": "page",
+          "key": "info_home"
+        },
+        {
+          "at": 44,
+          "kind": "page",
+          "key": "info_home_status"
+        }
+      ],
+      "entry": {
+        "addr": "0x7138",
+        "old": "5df82400"
+      }
+    },
+    {
+      "label": "screen drawer: info pages count as the stock home pages",
+      "bytes": "10b50000000005a31968884208bf98685968884208bfd86810bd000000000000000000000000000000000000",
+      "relocs": [
+        {
+          "at": 2,
+          "kind": "bl",
+          "target": "0x70e4"
+        },
+        {
+          "at": 28,
+          "kind": "page",
+          "key": "info_home"
+        },
+        {
+          "at": 32,
+          "kind": "page",
+          "key": "info_home_status"
+        },
+        {
+          "at": 36,
+          "kind": "word",
+          "target": "0xbe38"
+        },
+        {
+          "at": 40,
+          "kind": "word",
+          "target": "0xbe60"
+        }
+      ],
+      "entry": {
+        "addr": "0x3330",
+        "old": "03f0d8fe",
+        "call": true
+      }
+    },
+    {
+      "label": "_s text getter: name (14 characters), bank and preset",
+      "bytes": "41f220028b1a022b2ad830b504461d466db9a16e01f5a25104f1800000228b5c835401320e2afad10023835430bd012d02d10000000001e000000000013030220a2802d30a380132fae710f1300104f18c0000eb8500027041700021817030bd41f2050200000000",
+      "relocs": [
+        {
+          "at": 50,
+          "kind": "bl",
+          "target": "0x8cd2"
+        },
+        {
+          "at": 56,
+          "kind": "bl",
+          "target": "0x8d00"
+        },
+        {
+          "at": 100,
+          "kind": "bw",
+          "target": "0x955c"
+        }
+      ],
+      "entry": {
+        "addr": "0x9558",
+        "old": "41f20502"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "key": "info_home",
+      "rows_from": "0xbcc0",
+      "rows": 0,
+      "fields": [
+        {
+          "line": 0,
+          "column": 1,
+          "width": 14,
+          "string": true,
+          "id": 4128
+        },
+        {
+          "line": 1,
+          "column": 1,
+          "width": 5,
+          "format": "%5.1f",
+          "id": 240
+        },
+        {
+          "line": 1,
+          "column": 11,
+          "width": 4,
+          "options": [
+            " INT",
+            " EXT"
+          ],
+          "id": 241
+        },
+        {
+          "line": 2,
+          "column": 9,
+          "width": 6,
+          "stock_options": "0x98bc",
+          "id": 242
+        },
+        {
+          "line": 3,
+          "column": 8,
+          "width": 7,
+          "format": "%7.3f",
+          "id": 243
+        },
+        {
+          "line": 4,
+          "column": 8,
+          "width": 7,
+          "format": "%7.3f",
+          "id": 244
+        },
+        {
+          "line": 6,
+          "column": 4,
+          "width": 2,
+          "string": true,
+          "id": 4129
+        },
+        {
+          "line": 6,
+          "column": 14,
+          "width": 2,
+          "string": true,
+          "id": 4130
+        }
+      ],
+      "template": [
+        "",
+        " _____ BPM ____",
+        " ARP DIV ______",
+        " LFO1   _______",
+        " LFO2   _______",
+        "",
+        "BNK:__ PRESET:__",
+        ""
+      ]
+    },
+    {
+      "key": "info_home_status",
+      "rows_from": "0xbcb4",
+      "rows": 0,
+      "fields": [
+        {
+          "line": 0,
+          "column": 1,
+          "width": 14,
+          "string": true,
+          "id": 4128
+        },
+        {
+          "line": 1,
+          "column": 1,
+          "width": 5,
+          "format": "%5.1f",
+          "id": 240
+        },
+        {
+          "line": 1,
+          "column": 11,
+          "width": 4,
+          "options": [
+            " INT",
+            " EXT"
+          ],
+          "id": 241
+        },
+        {
+          "line": 2,
+          "column": 9,
+          "width": 6,
+          "stock_options": "0x98bc",
+          "id": 242
+        },
+        {
+          "line": 3,
+          "column": 8,
+          "width": 7,
+          "format": "%7.3f",
+          "id": 243
+        },
+        {
+          "line": 4,
+          "column": 8,
+          "width": 7,
+          "format": "%7.3f",
+          "id": 244
+        },
+        {
+          "line": 6,
+          "column": 4,
+          "width": 2,
+          "string": true,
+          "id": 4129
+        },
+        {
+          "line": 6,
+          "column": 14,
+          "width": 2,
+          "string": true,
+          "id": 4130
+        }
+      ],
+      "copy_fields": [
+        4,
+        5,
+        7
+      ],
+      "copy_as_display": true,
+      "template": [
+        "",
+        " _____ BPM ____",
+        " ARP DIV ______",
+        " LFO1   _______",
+        " LFO2   _______",
+        "",
+        "BNK:__ PRESET:__",
+        "\\i   ____\\i __\\i/__\\i    "
+      ]
+    }
+  ],
+  "menu_pages": [
+    {
+      "title": "TIMING",
+      "rows": [
+        {
+          "label": "LOAD PCT:",
+          "format": "%5.1f",
+          "width": 5,
+          "param": 240
+        },
+        {
+          "label": "CLOCK:",
+          "options": [
+            " INT",
+            " EXT"
+          ],
+          "param": 241
+        },
+        {
+          "label": "ARP DIV:",
+          "stock_options": "0x98bc",
+          "width": 6,
+          "param": 242
+        },
+        {
+          "label": "PEAK US:",
+          "format": "%7.3f",
+          "width": 7,
+          "param": 243
+        },
+        {
+          "label": "MAX US:",
+          "format": "%7.3f",
+          "width": 7,
+          "param": 244
+        }
+      ],
+      "link": {
+        "page": "0xbc90",
+        "line": 7,
+        "label": "TIMING        >>"
+      }
+    }
+  ]
+}

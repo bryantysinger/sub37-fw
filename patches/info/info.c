@@ -326,6 +326,71 @@ typedef void (*pset_fn)(void *, U16, U16);
 
 struct info_state { U32 magic; U32 last; U16 next; U16 bpm;      /* bpm: snapped tempo, 0 = none */
                    U16 btn; U16 btn_n; };                        /* DIAG: last button event, count */
+
+#ifdef LOAD
+/* Load diagnostic (build.py --load): the control tick's call to the engine
+ * tick fn_3da84f (0x3ED5F9, in the ISR at 0x3ED5D9) goes through info_isr(),
+ * which times it with the CPU timers. The tick is CPU timer 1 (its period
+ * register holds 90 x 75 us - 1; the ISR is installed as the PIE's INT13
+ * vector at 0x3EA9D9, and NOW() reads PRD - TIM of the same timer), so
+ * timer 1's PRD - TIM is the cycles from the interrupt to the call; timer 2
+ * runs free (period 0xFFFFFFFF, set at 0x3ED49E) and times the call itself.
+ * Each sample is interrupt to end of the engine tick: latency, register
+ * saves and every mod's tick code, plus any panel-link interrupt that nests
+ * into it. Not counted: the ISR's software-timer loop and restores after
+ * the call (stock, a few dozen cycles). The main loop shows once a second:
+ * TEMPO = average load in % of the tick, LFO1 = the worst sample of that
+ * second in us, LFO2 = the worst since power-up in us. */
+struct load_state { U32 magic; U32 sum; U32 n; U32 wmax; U32 max; U16 reset; U16 pad;
+                    float avg, peak, all; U32 t; };
+#define LD     ((volatile struct load_state *)0x13F88UL)
+#define T1TIM  (*(volatile U32 *)0x0C08UL)    /* the tick */
+#define T1PRD  (*(volatile U32 *)0x0C0AUL)
+#define T2TIM  (*(volatile U32 *)0x0C10UL)    /* free-running */
+#define LOAD_MAGIC 0x4C4F4144UL              /* "LOAD" */
+typedef void (*etick_fn)(void);
+void info_isr(void)
+{
+    U32 a = T2TIM, lat = T1PRD - T1TIM, d;
+
+    ((etick_fn)0x3DA84FUL)();
+    d = a - T2TIM + lat;
+    if (LD->magic != LOAD_MAGIC)
+        return;
+    if (LD->reset) {
+        LD->sum = 0;
+        LD->n = 0;
+        LD->wmax = 0;
+        LD->reset = 0;
+    }
+    LD->sum += d;
+    LD->n++;
+    if (d > LD->wmax)
+        LD->wmax = d;
+    if (d > LD->max)
+        LD->max = d;
+}
+
+static void load_window(U32 now)
+{
+    if (LD->magic != LOAD_MAGIC) {
+        LD->sum = LD->n = LD->wmax = LD->max = 0;
+        LD->avg = LD->peak = LD->all = 0.0f;
+        LD->t = now;
+        LD->reset = 1;
+        LD->magic = LOAD_MAGIC;
+        return;
+    }
+    if (now - LD->t < 1000000UL || LD->reset)
+        return;
+    LD->t = now;
+    if (LD->n)
+        LD->avg = FDIV(100.0f * (float)LD->sum, (float)LD->n * (float)(T1PRD + 1UL));
+    LD->peak = (float)LD->wmax * (1.0f / 90.0f);
+    LD->all = (float)LD->max * (1.0f / 90.0f);
+    LD->reset = 1;                       /* the ISR clears the window */
+}
+#endif
 #define ST     ((volatile struct info_state *)0x13F80UL)
 #define MAGIC  0x494E464FUL               /* "INFO" */
 #define TEMPO  ((volatile struct tempo_state *)0x13400UL)   /* 0x20C words */
@@ -461,6 +526,9 @@ void info_tick(void *arp)
 
     ARP_TICK(arp);
     now = NOW();
+#ifdef LOAD
+    load_window(now);
+#endif
     if (ST->magic != MAGIC) {
         ST->magic = MAGIC;
         ST->last = now;
@@ -480,8 +548,13 @@ void info_tick(void *arp)
     if (k >= NIDS || !RING_EMPTY)
         return;
     ST->next = k + 1;
+#ifdef LOAD
+    if (k == 0)
+        SENDF(0xF0, LD->avg);
+#else
     if (k == 0)
         SENDF(0xF0, tenths(bpm(now)));
+#endif
 #ifdef DIAG
     else if (k == 1)
         SENDI(0xF1, ST->btn);
@@ -495,8 +568,13 @@ void info_tick(void *arp)
         SENDI(0xF2, div > 20 ? 20 : div);
     }
 #endif
+#ifdef LOAD
+    else
+        SENDF(k == 3 ? 0xF3 : 0xF4, k == 3 ? LD->peak : LD->all);
+#else
     else
         SENDF(k == 3 ? 0xF3 : 0xF4, lfo_hz(k == 3 ? LFO1 : LFO2, bpm(now)));
+#endif
 }
 
 #endif

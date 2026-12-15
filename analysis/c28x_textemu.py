@@ -322,6 +322,10 @@ class Emu:
             return None
         if mn == "VMOV32":                 # dis2000's name for MOVL *(0:16bit), loc32
             mn = "MOVL"
+        if mn == "MOVL" and len(o) == 3:            # MOVL loc32, ACC, COND
+            if self.cond(o[2]):
+                self.wr32(self.addr(o[0], 2), g("ACC"))
+            return None
         if mn == "MOVL":
             d, src = o
             if src.startswith("#"):
@@ -406,7 +410,7 @@ class Emu:
         if mn == "ADDUL":
             s(o[0], g(o[0]) + self.val(o[1], 2))
             return None
-        if mn == "SUBL":
+        if mn in ("SUBL", "SUBUL"):
             v = self.val(o[1], 2)
             if self.isreg(o[0]):
                 s(o[0], g(o[0]) - v)

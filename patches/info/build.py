@@ -391,6 +391,13 @@ MIDI_RELEASE_ASM = [
 DIAG_ROWS = {0xF1: {"label": "BUTTON:", "format": "%4d", "width": 4, "param": 0xF1},
              0xF2: {"label": "EVENTS:", "format": "%5d", "width": 5, "param": 0xF2}}
 BTN_CALL, STOCK_BTN = 0x3DC58F, 0x3DBE1B          # event queue -> button dispatcher
+# --load: a test build that measures the control tick (timer-1 ISR) and
+# shows it in place of TEMPO, LFO1 and LFO2 on the TIMING page. Written to
+# load/; its extra code goes in the space diag_pwm uses (info_load.cmd).
+LOAD_ROWS = {0xF0: {"label": "LOAD PCT:", "format": "%5.1f", "width": 5, "param": 0xF0},
+             0xF3: {"label": "PEAK US:", "format": "%7.3f", "width": 7, "param": 0xF3},
+             0xF4: {"label": "MAX US:", "format": "%7.3f", "width": 7, "param": 0xF4}}
+ISR_CALL, STOCK_ETICK = 0x3ED5F9, 0x3DA84F         # tick ISR (timer 1) -> engine tick
 
 ROWS = [
     {"label": "TEMPO:", "format": "%5.1f", "width": 5, "param": 0xF0},
@@ -417,15 +424,17 @@ def lcr(addr: int) -> list[int]:
 
 def main() -> int:
     diag = "--diag" in sys.argv[1:]
-    out = HERE / "diag" if diag else HERE
+    load = "--load" in sys.argv[1:]
+    out = HERE / "diag" if diag else HERE / "load" if load else HERE
     out.mkdir(exist_ok=True)
     cgt = os.environ.get("TI_CGT_C2000")
     if not cgt:
         sys.exit("set TI_CGT_C2000 to the TI C2000 code generation tools directory")
     cgt = Path(cgt)
     run([str(cgt / "bin/cl2000"), "-v28", "--float_support=fpu32", "-O2", "--gen_func_subsections=on", "--abi=eabi",
-         f"-I{cgt / 'include'}"] + (["-DDIAG"] if diag else []) + [f"{NAME}.c", "-z", f"{NAME}.cmd",
-         "--entry_point=info_tick", "--retain=info_midi_tick", "--retain=info_rate_knob", "--retain=info_set", "--retain=info_rate_apply"] + (["--retain=info_btn"] if diag else []) + ["--rom_model", "--disable_auto_rts",
+         f"-I{cgt / 'include'}"] + (["-DDIAG"] if diag else []) + (["-DLOAD"] if load else [])
+        + [f"{NAME}.c", "-z", f"{NAME}_load.cmd" if load else f"{NAME}.cmd",
+         "--entry_point=info_tick", "--retain=info_midi_tick", "--retain=info_rate_knob", "--retain=info_set", "--retain=info_rate_apply"] + (["--retain=info_btn"] if diag else []) + (["--retain=info_isr"] if load else []) + ["--rom_model", "--disable_auto_rts",
          "-o", f"{NAME}.out", f"--map_file={NAME}.map"])
     mp = (HERE / f"{NAME}.map").read_text()
 
@@ -473,6 +482,12 @@ def main() -> int:
         spec["hooks"].append({"label": "button event queue -> dispatcher fn_3dbe1b (diagnostic)",
                               "addr": f"{BTN_CALL:#x}", "old": hexwords(lcr(STOCK_BTN)),
                               "new": hexwords(lcr(sym("info_btn")))})
+    if load:
+        spec["description"] = ("DIAGNOSTIC: " + spec["description"] + "; TIMING shows the control tick's "
+                               "load: LOAD PCT (average, % of the tick), PEAK US (worst this second), MAX US (worst since power-up)")
+        spec["hooks"].append({"label": "tick ISR (timer 1) -> engine tick fn_3da84f (load diagnostic)",
+                              "addr": f"{ISR_CALL:#x}", "old": hexwords(lcr(STOCK_ETICK)),
+                              "new": hexwords(lcr(sym("info_isr")))})
     (out / f"{NAME}.json").write_text(json.dumps(spec, indent=2) + "\n")
     panel = {
         "name": NAME, "base_version": BASE_VERSION,
@@ -486,7 +501,8 @@ def main() -> int:
                      routine(HOME_SAME_ASM, "screen drawer: info pages count as the stock home pages", ("0x3330", "03f0d8fe"), call=True),
                      routine(NAME_ASM, "_s text getter: name (14 characters), bank and preset", ("0x9558", "41f20502"))],
         "pages": PAGES,
-        "menu_pages": [{"title": "TIMING", "rows": [DIAG_ROWS.get(r["param"], r) if diag else r for r in ROWS],
+        "menu_pages": [{"title": "TIMING", "rows": [DIAG_ROWS.get(r["param"], r) if diag else LOAD_ROWS.get(r["param"], r) if load else r
+                                                for r in ROWS],
                         "link": {"page": f"{PARENT_PAGE:#x}", "line": 7, "label": LINK_LABEL}}],
     }
     (out / "panel_edits.json").write_text(json.dumps(panel, indent=2) + "\n")

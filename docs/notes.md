@@ -280,7 +280,7 @@ a separate region) is open, and it matters for brick risk.
   builder (HEX lines, stale-buffer padding, record checksums, plain-sum
   announce) is correct on hardware. Panel recovery after a broken panel image
   is still untested; the expected route is re-sending stock steps 3 and 4.
-- **LFOs.** One control tick runs both LFOs: CPU timer 2 (period 75 us,
+- **LFOs.** One control tick runs both LFOs: CPU timer 1 (period 75 us,
   13.33 kHz; ISR at 0x3ED5D9, vector set in `fn_3ea9ad`) calls `fn_3da84f`
   → `fn_3da3fc` → `fn_3eab53` once for MOD 1 (LFO object at synth +0x7EA,
   0xCCAA) and once for MOD 2 (+0x858, 0xCD18). `fn_3eab53` calls the
@@ -1246,3 +1246,26 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
 - **Space.** 566 words in six freed blocks; the everyday build now leaves
   475 words of the reclaimed space free (largest run 184, where `diag_pwm`
   sits in its own builds). Panel image 63,904 bytes (1,632 free).
+
+## Control-tick load (diagnostic, 2026-12-14)
+
+- **The tick.** CPU timer 1 interrupts every 75 us: `fn_3ea9ad` sets its
+  period to 90 x the period in us, minus 1, and installs the ISR at
+  0x3ED5D9 as the PIE INT13 vector (0x3EA9D9); NOW() (`fn_3eaa37`) reads
+  the same timer's PRD - TIM. Timer 2 runs free (period 0xFFFFFFFF, no
+  prescale, 0x3ED49E). (Corrected 2026-12-14: earlier notes and the first
+  load build took timer 2 for the tick, which gave nonsense readings.) The
+  ISR saves registers, sets IER = 0x20 and clears INTM, so the panel
+  link (SPI-B, PIE group 6) can nest into it, then calls the engine tick
+  `fn_3da84f` at 0x3ED5F9 (master clock `fn_3e8b4d`, `fn_3da3fc` with the
+  LFOs, bus sources and every mod's tick code, `fn_3d971c`, `fn_3d9873`),
+  then walks a software-timer list at 0x1266C and restores.
+- **The diagnostic** (`patches/info/build.py --load` writes
+  `patches/info/load/`): the ISR's call goes through `info_isr`, which takes
+  (timer 1 PRD - TIM) at entry, the cycles since the interrupt, plus the
+  timer 2 cycles across `fn_3da84f`. The TIMING page shows LOAD PCT
+  (average over a second, % of PRD + 1), PEAK US (worst sample in that
+  second) and MAX US (worst since power-up), in place of TEMPO and the LFO
+  rows. Not counted: the timer-list walk and the restores (stock). The
+  measurement itself adds a few dozen cycles to every sample, equally in
+  both builds. State at 0x13F88-0x13F9B.
