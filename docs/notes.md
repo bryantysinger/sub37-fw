@@ -212,6 +212,12 @@ a separate region) is open, and it matters for brick risk.
    the application, so a patch that breaks boot or the SysEx path would need
    another route (a resident loader above 0x3F0000, or the F2806x boot-ROM
    modes). Patches should leave start-up, MIDI and SysEx code untouched.
+   Partly answered 2026-12-15 (see "Panel side of bootloader mode"): the
+   panel never starts bootloader mode; the main chip's resident loader
+   (above 0x3F0000, in no update file) announces it. Moog's power-on entry
+   (Filter Cutoff and Fine Tune at minimum, pitch wheel held up while
+   switching on; text in the automatic updater's executable) did not work
+   on a unit whose main application hangs at start-up.
 
 ## Findings, 2026-12-06
 
@@ -1362,3 +1368,34 @@ and 520 (filter) and the amp equivalents; 519 and 521-526 are "reserved".
     connected and able to program the main flash, or a confirmed working
     bootloader entry). Recovery of a unit whose main application cannot
     run is still open question 6 above.
+
+## Panel side of bootloader mode (2026-12-15)
+
+Traced in the stock 1.2.0 panel image after the trap-fill test left a unit
+at the splash screen.
+
+- **Display states.** The panel's screen state machine (`0x32A4`, called
+  from the panel main loop at 0x3F52) switches on a state word: 2 = Moog
+  logo splash (bitmap via 0x8CA4), shown until the main chip talks over the
+  link; 3 = text splash "Sub 37 v<version> (c)2016 Moog Music" with the
+  version the main chip reports (what CURSOR held at power-on shows);
+  5 = update mode, which calls `0x2A38` with status codes from link
+  +0x148C/+0x148E/+0x1490.
+- **Entering update mode.** A link frame with header 0x31B0 from the main
+  chip (`0x60D4`) sets link +0x1484 = 1; the button and state handler
+  (`0x112C`) checks that flag in states 4 and 5. So the main chip's loader
+  announces bootloader mode and the panel follows; nothing found in the
+  panel's power-on path (`0x3D04`) reads Filter Cutoff, Fine Tune or the
+  pitch wheel to request it.
+- **Status codes to text** (`0x2A38`): class 0xB0-0xB7 via a TBH switch;
+  0xA0-0xA4 and 0xB0 draw "Getting Code", "Getting Header", "Receiving
+  Page %d", "Firmware Updated!", "Flash is Empty" and the like; 0x90/0x91/
+  0x94/0x95 the erase messages ("Erasing Flash / Sector: %c", "Erase
+  Complete"); 0x80/0x81/0x83 the MIDI and packet errors; strings at
+  0x2CD8-0x2EC2, including "Flash Erased / Ready for Code" and "Sub37
+  Bootloader / Version %d.%d".
+- **Open:** where the main chip gets knob readings before the application
+  runs. The application's knob objects read raw values through pointers
+  (table around 0x8580-0x85B4, `fn_3e7954`, `fn_3e787b`); what fills it
+  (panel link or a converter on the main side) is not traced. The loader's
+  check itself is in the resident sectors and can only be read over JTAG.
